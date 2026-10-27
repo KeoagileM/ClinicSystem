@@ -1,0 +1,41 @@
+name: Clinic360 Web CI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        # Change this to '9.0.x' or '10.0.x' if you are using a newer version
+        dotnet-version: '8.0.x' 
+
+    - name: Restore dependencies
+      run: dotnet restore
+
+    - name: Build Web Project
+      run: dotnet build --no-restore --configuration Release
+
+    # If you add a test project later, this will automatically run them
+    - name: Run Tests
+      run: dotnet test --no-build --configuration Release
+
+    # Packages the app so you can download the compiled files from GitHub
+    - name: Publish Web App
+      run: dotnet publish -c Release -o ./publish
+
+    - name: Upload Build Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: Clinic360-Web
+        path: ./publish/

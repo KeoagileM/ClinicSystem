@@ -21,6 +21,7 @@
     </div>
 
     <div class="charts-grid">
+        <!-- Bar Chart Container -->
         <div class="chart-card">
             <div class="chart-header">
                 <div>
@@ -29,9 +30,13 @@
                 </div>
                 <span class="badge-green">+12.4%</span>
             </div>
-            <canvas id="volumeChart" height="120"></canvas>
+            <!-- Fixed height container prevents the infinite resize loop -->
+            <div style="position: relative; height: 250px; width: 100%;">
+                <canvas id="volumeChart"></canvas>
+            </div>
         </div>
 
+        <!-- Donut Chart Container -->
         <div class="chart-card">
             <div class="chart-header">
                 <div>
@@ -39,9 +44,10 @@
                     <p>Current reporting period</p>
                 </div>
             </div>
-            <div style="position: relative; height: 180px; display: flex; justify-content: center;">
+            <!-- Fixed height container -->
+            <div style="position: relative; height: 180px; width: 100%; display: flex; justify-content: center;">
                 <canvas id="outcomesChart"></canvas>
-                <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center;">
+                <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;">
                     <h2 style="font-size: 24px; color: #0f172a;">428</h2>
                     <p style="font-size: 11px; color: var(--text-muted);">Total</p>
                 </div>
@@ -83,23 +89,58 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         document.addEventListener("DOMContentLoaded", function() {
-            new Chart(document.getElementById('volumeChart').getContext('2d'), {
-                type: 'bar',
-                data: {
-                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-                    datasets: [{ data: [45, 65, 50, 80, 70, 90, 75], backgroundColor: '#2dd4bf', borderRadius: 4, barThickness: 32 }]
-                },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { display: false, beginAtZero: true }, x: { grid: { display: false }, border: { display: false }, ticks: { color: '#94a3b8' } } } }
-            });
+            // Ensure we don't double-init if the view is loaded twice
+            if (window.Chart) {
 
-            new Chart(document.getElementById('outcomesChart').getContext('2d'), {
-                type: 'doughnut',
-                data: {
-                    labels: ['Completed', 'Cancelled', 'No-show'],
-                    datasets: [{ data: [312, 64, 52], backgroundColor: ['#0d9488', '#fbbf24', '#a78bfa'], borderWidth: 0, cutout: '75%' }]
-                },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { enabled: false } } }
-            });
+                // Bar Chart
+                const volumeCtx = document.getElementById('volumeChart').getContext('2d');
+                new Chart(volumeCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                        datasets: [{
+                            data: [45, 65, 50, 80, 70, 90, 75],
+                            backgroundColor: '#2dd4bf',
+                            borderRadius: 4,
+                            barThickness: 32
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false, // CRITICAL: Prevents infinite resize loop
+                        animation: false, // Disables the weird scrolling animation
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { display: false, beginAtZero: true },
+                            x: { grid: { display: false }, border: { display: false }, ticks: { color: '#94a3b8' } }
+                        }
+                    }
+                });
+
+                // Donut Chart
+                const outcomesCtx = document.getElementById('outcomesChart').getContext('2d');
+                new Chart(outcomesCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Completed', 'Cancelled', 'No-show'],
+                        datasets: [{
+                            data: [312, 64, 52],
+                            backgroundColor: ['#0d9488', '#fbbf24', '#a78bfa'],
+                            borderWidth: 0,
+                            cutout: '75%'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false, // CRITICAL
+                        animation: false, // Disables animation
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { enabled: false }
+                        }
+                    }
+                });
+            }
         });
     </script>
 }

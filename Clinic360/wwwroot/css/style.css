@@ -1001,3 +1001,206 @@ body {
     #settings-page .full-width {
         grid-column: span 2;
     }
+
+/* --- APPOINTMENTS CALENDAR VIEW --- */
+#appointments-page .calendar-layout {
+    display: flex;
+    gap: 24px;
+    margin-top: 24px;
+}
+
+#appointments-page .calendar-sidebar {
+    width: 280px;
+    background: white;
+    padding: 24px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    height: fit-content;
+}
+
+#appointments-page .mini-calendar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+#appointments-page .mini-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+    text-align: center;
+    font-size: 12px;
+    margin-bottom: 24px;
+}
+
+    #appointments-page .mini-calendar-grid span {
+        color: var(--text-muted);
+        padding: 6px 0;
+    }
+
+        #appointments-page .mini-calendar-grid span.active {
+            background: var(--primary);
+            color: white;
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto;
+        }
+
+#appointments-page .doctor-filters {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 13px;
+    margin-bottom: 24px;
+}
+
+    #appointments-page .doctor-filters label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--text-main);
+        cursor: pointer;
+    }
+
+    #appointments-page .doctor-filters input[type="checkbox"] {
+        accent-color: var(--primary);
+    }
+
+#appointments-page .doctor-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+#appointments-page .calendar-stats {
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+}
+
+    #appointments-page .calendar-stats h4 {
+        font-size: 20px;
+        color: #0f172a;
+    }
+
+    #appointments-page .calendar-stats p {
+        font-size: 12px;
+        color: var(--text-muted);
+    }
+
+#appointments-page .calendar-main {
+    flex: 1;
+    background: white;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    overflow: hidden;
+}
+
+#appointments-page .calendar-grid {
+    display: grid;
+    grid-template-columns: 60px repeat(7, 1fr);
+    height: 800px;
+}
+
+#appointments-page .cal-header {
+    padding: 16px;
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    border-left: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+    #appointments-page .cal-header.active {
+        color: var(--primary);
+    }
+
+        #appointments-page .cal-header.active span {
+            background: var(--primary);
+            color: white;
+            border-radius: 50%;
+            width: 28px;
+            height: 28px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 4px;
+        }
+
+#appointments-page .cal-time {
+    padding: 8px;
+    text-align: right;
+    font-size: 11px;
+    color: var(--text-muted);
+    border-bottom: 1px solid #f1f5f9;
+}
+
+#appointments-page .cal-slot {
+    border-bottom: 1px solid #f1f5f9;
+    border-left: 1px solid var(--border);
+    position: relative;
+    min-height: 60px;
+}
+
+    #appointments-page .cal-slot.grid-bg {
+        background-image: linear-gradient(to right, transparent 1px, #f1f5f9 1px);
+        background-size: calc(100% / 7) 100%;
+    }
+
+#appointments-page .event {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    border-left: 3px solid;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+    #appointments-page .event strong {
+        display: block;
+        font-size: 12px;
+        margin-bottom: 2px;
+    }
+
+    #appointments-page .event span {
+        display: block;
+        color: #475569;
+    }
+
+    #appointments-page .event.green {
+        background: #dcfce7;
+        border-color: #16a34a;
+        color: #166534;
+    }
+
+    #appointments-page .event.red {
+        background: #fee2e2;
+        border-color: #ef4444;
+        color: #991b1b;
+    }
+
+    #appointments-page .event.purple {
+        background: #f3e8ff;
+        border-color: #9333ea;
+        color: #6b21a8;
+    }
+
+    #appointments-page .event.yellow {
+        background: #fef3c7;
+        border-color: #d97706;
+        color: #92400e;
+    }

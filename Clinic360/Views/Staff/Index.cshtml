@@ -1,0 +1,78 @@
+﻿@{
+    ViewData["Title"] = "Staff & Doctors";
+}
+
+<div id="staff-page">
+    <div class="page-header">
+        <div>
+            <p class="nav-title" style="margin-bottom: 8px;">TEAM MANAGEMENT</p>
+            <h1>Staff & doctors</h1>
+            <p>Manage clinic access, roles, and doctor availability.</p>
+        </div>
+        <button class="btn-primary">+ Invite staff member</button>
+    </div>
+
+    <div class="table-container">
+        <div class="table-header">
+            <span class="record-count">5 records</span>
+            <div class="table-actions">
+                <button class="btn-secondary">Filter</button>
+                <button class="btn-secondary">Export</button>
+            </div>
+        </div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th style="width: 30%;">TEAM MEMBER</th>
+                    <th style="width: 15%;">ROLE</th>
+                    <th style="width: 20%;">SPECIALIZATION</th>
+                    <th style="width: 15%;">TODAY</th>
+                    <th style="width: 10%;">ACCOUNT</th>
+                    <th style="width: 5%;"></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><div class="patient-cell"><span class="avatar-sm" style="background:#e0f2fe; color:#0284c7;">DM</span><span class="name">Dr. Maya Patel</span></div></td>
+                    <td>Doctor</td>
+                    <td>General practice</td>
+                    <td>08:00 - 16:30</td>
+                    <td><span class="badge success">Active</span></td>
+                    <td class="action-arrow">&rarr;</td>
+                </tr>
+                <tr>
+                    <td><div class="patient-cell"><span class="avatar-sm" style="background:#dcfce7; color:#16a34a;">DS</span><span class="name">Dr. Sipho Khumalo</span></div></td>
+                    <td>Doctor</td>
+                    <td>Family medicine</td>
+                    <td>09:00 - 17:00</td>
+                    <td><span class="badge success">Active</span></td>
+                    <td class="action-arrow">&rarr;</td>
+                </tr>
+                <tr>
+                    <td><div class="patient-cell"><span class="avatar-sm" style="background:#f3e8ff; color:#9333ea;">DT</span><span class="name">Dr. Tessa Adams</span></div></td>
+                    <td>Doctor</td>
+                    <td>Internal medicine</td>
+                    <td>08:30 - 15:00</td>
+                    <td><span class="badge success">Active</span></td>
+                    <td class="action-arrow">&rarr;</td>
+                </tr>
+                <tr>
+                    <td><div class="patient-cell"><span class="avatar-sm" style="background:#fef3c7; color:#d97706;">JS</span><span class="name">Jamie Smith</span></div></td>
+                    <td>Administrator</td>
+                    <td>Operations</td>
+                    <td>08:00 - 17:00</td>
+                    <td><span class="badge success">Active</span></td>
+                    <td class="action-arrow">&rarr;</td>
+                </tr>
+                <tr>
+                    <td><div class="patient-cell"><span class="avatar-sm" style="background:#e2e8f0; color:#475569;">TM</span><span class="name">Thandi Mokoena</span></div></td>
+                    <td>Receptionist</td>
+                    <td>Front desk</td>
+                    <td>07:30 - 16:00</td>
+                    <td><span class="badge success">Active</span></td>
+                    <td class="action-arrow">&rarr;</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>

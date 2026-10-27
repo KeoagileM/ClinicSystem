@@ -1,0 +1,80 @@
+﻿@{
+    ViewData["Title"] = "Appointments";
+}
+
+<div id="appointments-page">
+    <div class="page-header">
+        <div>
+            <p class="nav-title" style="margin-bottom: 8px;">SCHEDULE MANAGEMENT</p>
+            <h1>Appointments</h1>
+            <p>Coordinate bookings, check-ins, and daily clinic flow.</p>
+        </div>
+        <button class="btn-primary">+ New appointment</button>
+    </div>
+
+    <div class="page-controls">
+        <div class="date-nav">
+            <button class="btn-secondary">&lsaquo;</button>
+            <button class="btn-secondary date-btn">Monday, 20 October 2026</button>
+            <button class="btn-secondary">&rsaquo;</button>
+        </div>
+        <button class="btn-secondary">Filter</button>
+    </div>
+
+    <div class="stat-row">
+        <div class="stat-box"><p>All appointments</p><h3>24</h3></div>
+        <div class="stat-box"><p>Checked in</p><h3>5</h3></div>
+        <div class="stat-box"><p>Completed</p><h3>8</h3></div>
+        <div class="stat-box"><p>Cancelled</p><h3>2</h3></div>
+    </div>
+
+    <div class="table-container">
+        <h3>Daily Schedule</h3>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th style="width: 10%;">TIME</th>
+                    <th style="width: 30%;">PATIENT</th>
+                    <th style="width: 25%;">APPOINTMENT</th>
+                    <th style="width: 20%;">DOCTOR</th>
+                    <th style="width: 15%;">STATUS</th>
+                    <th style="width: 5%;"></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>08:30</td>
+                    <td><div class="patient-cell"><span class="avatar-sm" style="background:#e0f2fe; color:#0284c7;">AT</span><div class="patient-info"><span class="name">Ava Thompson</span><span class="id">#P-083028</span></div></div></td>
+                    <td>Follow-up</td>
+                    <td>Dr. M. Patel</td>
+                    <td><span class="badge success">✓ Completed</span></td>
+                    <td><span class="action-menu">...</span></td>
+                </tr>
+                <tr>
+                    <td>09:15</td>
+                    <td><div class="patient-cell"><span class="avatar-sm" style="background:#dcfce7; color:#16a34a;">MR</span><div class="patient-info"><span class="name">Marcus Reed</span><span class="id">#P-091528</span></div></div></td>
+                    <td>General consultation</td>
+                    <td>Dr. M. Patel</td>
+                    <td><span class="badge info">~ In progress</span></td>
+                    <td><span class="action-menu">...</span></td>
+                </tr>
+                <tr>
+                    <td>10:00</td>
+                    <td><div class="patient-cell"><span class="avatar-sm" style="background:#f3e8ff; color:#9333ea;">NW</span><div class="patient-info"><span class="name">Nadia Williams</span><span class="id">#P-100028</span></div></div></td>
+                    <td>Annual check-up</td>
+                    <td>Dr. S. Khumalo</td>
+                    <td><span class="badge warning">⏱ Checked in</span></td>
+                    <td><span class="action-menu">...</span></td>
+                </tr>
+                <tr>
+                    <td>11:30</td>
+                    <td><div class="patient-cell"><span class="avatar-sm" style="background:#fef3c7; color:#d97706;">LM</span><div class="patient-info"><span class="name">Leo Martins</span><span class="id">#P-113028</span></div></div></td>
+                    <td>New patient</td>
+                    <td>Dr. M. Patel</td>
+                    <td><span class="badge purple">⏱ Confirmed</span></td>
+                    <td><span class="action-menu">...</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>

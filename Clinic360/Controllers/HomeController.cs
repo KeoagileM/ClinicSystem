@@ -10,7 +10,14 @@ namespace Clinic360.Controllers
         // var dashboardData = await _apiService.GetDashboardDataAsync();
         // return View(dashboardData);
 
+        //Receptionist
         public IActionResult Index()
+        {
+            return View();
+        }
+
+        //Doctor
+        public IActionResult DoctorDashboard()
         {
             return View();
         }

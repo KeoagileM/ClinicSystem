@@ -1,5 +1,6 @@
 ﻿@{
     ViewData["Title"] = "Appointments";
+    Layout = "_Layout";
 }
 
 <div id="appointments-page">
@@ -9,7 +10,7 @@
             <h1>Appointments</h1>
             <p>Coordinate bookings, check-ins, and daily clinic flow.</p>
         </div>
-        <button class="btn-primary">+ New appointment</button>
+        <button class="btn-primary" onclick="openAppointmentModal()">+ New appointment</button>
     </div>
 
     <div class="page-controls">
@@ -20,14 +21,10 @@
         </div>
         <div style="display: flex; gap: 12px;">
             <button class="btn-secondary">Filter</button>
-            <!-- Add an ID to this button to trigger the view change -->
             <button class="btn-secondary" id="toggle-view-btn" onclick="toggleView()">Week &#9662;</button>
         </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- LIST VIEW (Default) -->
-    <!-- ========================================== -->
     <div id="list-view">
         <div class="stat-row">
             <div class="stat-box"><p>All appointments</p><h3>24</h3></div>
@@ -42,49 +39,53 @@
                 <thead>
                     <tr>
                         <th style="width: 10%;">TIME</th>
-                        <th style="width: 30%;">PATIENT</th>
-                        <th style="width: 25%;">APPOINTMENT</th>
-                        <th style="width: 20%;">DOCTOR</th>
-                        <th style="width: 15%;">STATUS</th>
-                        <th style="width: 5%;"></th>
+                        <th style="width: 28%;">PATIENT</th>
+                        <th style="width: 22%;">APPOINTMENT</th>
+                        <th style="width: 18%;">DOCTOR</th>
+                        <th style="width: 14%;">STATUS</th>
+                        <th style="width: 8%;"></th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr>
                         <td>08:30</td>
-                        <td><div class="patient-cell"><span class="avatar-sm" style="background:#e0f2fe; color:#0284c7;">AT</span><div class="patient-info"><span class="name">Ava Thompson</span><span class="id">#P-083028</span></div></div></td>
+                        <td><div class="patient-cell"><span class="avatar-sm av-blue">AT</span><div class="patient-info"><span class="name">Ava Thompson</span><span class="id">#P-083028</span></div></div></td>
                         <td>Follow-up</td>
                         <td>Dr. M. Patel</td>
                         <td><span class="badge success">✓ Completed</span></td>
-                        <td><span class="action-menu">...</span></td>
+                        <td><span class="action-menu" data-status="Completed" onclick="openRowMenu(this)">...</span></td>
                     </tr>
                     <tr>
                         <td>09:15</td>
-                        <td><div class="patient-cell"><span class="avatar-sm" style="background:#dcfce7; color:#16a34a;">MR</span><div class="patient-info"><span class="name">Marcus Reed</span><span class="id">#P-091528</span></div></div></td>
+                        <td><div class="patient-cell"><span class="avatar-sm av-green">MR</span><div class="patient-info"><span class="name">Marcus Reed</span><span class="id">#P-091528</span></div></div></td>
                         <td>General consultation</td>
                         <td>Dr. M. Patel</td>
                         <td><span class="badge info">~ In progress</span></td>
-                        <td><span class="action-menu">...</span></td>
+                        <td><span class="action-menu" data-status="InProgress" onclick="openRowMenu(this)">...</span></td>
                     </tr>
                     <tr>
                         <td>10:00</td>
-                        <td><div class="patient-cell"><span class="avatar-sm" style="background:#f3e8ff; color:#9333ea;">NW</span><div class="patient-info"><span class="name">Nadia Williams</span><span class="id">#P-100028</span></div></div></td>
+                        <td><div class="patient-cell"><span class="avatar-sm av-purple">NW</span><div class="patient-info"><span class="name">Nadia Williams</span><span class="id">#P-100028</span></div></div></td>
                         <td>Annual check-up</td>
                         <td>Dr. S. Khumalo</td>
                         <td><span class="badge warning">⏱ Checked in</span></td>
-                        <td><span class="action-menu">...</span></td>
+                        <td><span class="action-menu" data-status="CheckedIn" onclick="openRowMenu(this)">...</span></td>
+                    </tr>
+                    <tr>
+                        <td>10:30</td>
+                        <td><div class="patient-cell"><span class="avatar-sm av-amber">DO</span><div class="patient-info"><span class="name">Daniel Okafor</span><span class="id">#P-104228</span></div></div></td>
+                        <td>Consultation</td>
+                        <td>Dr. T. Adams</td>
+                        <td><span class="badge info">○ Confirmed</span></td>
+                        <td><span class="action-menu" data-status="Confirmed" onclick="openRowMenu(this)">...</span></td>
                     </tr>
                 </tbody>
             </table>
         </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- CALENDAR VIEW (Hidden by default) -->
-    <!-- ========================================== -->
     <div id="calendar-view" style="display: none;">
         <div class="calendar-layout">
-            <!-- Left Sidebar -->
             <div class="calendar-sidebar">
                 <div class="mini-calendar-header">
                     <span>October 2026</span>
@@ -117,10 +118,8 @@
                 </div>
             </div>
 
-            <!-- Main Calendar Grid -->
             <div class="calendar-main">
                 <div class="calendar-grid">
-                    <!-- Headers -->
                     <div class="cal-header" style="border-left: none;"></div>
                     <div class="cal-header active">MON <br><span>20</span></div>
                     <div class="cal-header">TUE <br><span>21</span></div>
@@ -130,21 +129,19 @@
                     <div class="cal-header">SAT <br><span>25</span></div>
                     <div class="cal-header">SUN <br><span>26</span></div>
 
-                    <!-- 08:00 Row -->
                     <div class="cal-time">GMT+2<br>08:00</div>
                     <div class="cal-slot grid-bg" style="grid-column: span 7;"></div>
 
-                    <!-- 09:00 Row -->
                     <div class="cal-time">09:00</div>
                     <div class="cal-slot">
-                        <div class="event green" style="top: 0; height: 80px;">
+                        <div class="event green" style="top: 0; height: 80px;" onclick="openAppointmentModal()">
                             <strong>08:30 - Ava Thompson</strong>
                             <span>Follow-up</span>
                             <span>M. Patel</span>
                         </div>
                     </div>
                     <div class="cal-slot">
-                        <div class="event red" style="top: 30px; height: 70px;">
+                        <div class="event red" style="top: 30px; height: 70px;" onclick="openAppointmentModal()">
                             <strong>09:00 - Daniel Okafor</strong>
                             <span>Consultation</span>
                             <span>T. Adams</span>
@@ -152,18 +149,17 @@
                     </div>
                     <div class="cal-slot" style="grid-column: span 5;"></div>
 
-                    <!-- 10:00 Row -->
                     <div class="cal-time">10:00</div>
                     <div class="cal-slot" style="grid-column: span 2;"></div>
                     <div class="cal-slot">
-                        <div class="event purple" style="top: 0; height: 80px;">
+                        <div class="event purple" style="top: 0; height: 80px;" onclick="openAppointmentModal()">
                             <strong>10:00 - Nadia Williams</strong>
                             <span>Annual check-up</span>
                             <span>S. Khumalo</span>
                         </div>
                     </div>
                     <div class="cal-slot">
-                        <div class="event purple" style="top: 15px; height: 70px;">
+                        <div class="event purple" style="top: 15px; height: 70px;" onclick="openAppointmentModal()">
                             <strong>10:30 - Priya Nair</strong>
                             <span>Follow-up</span>
                             <span>S. Khumalo</span>
@@ -171,11 +167,10 @@
                     </div>
                     <div class="cal-slot" style="grid-column: span 3;"></div>
 
-                    <!-- 11:00 Row -->
                     <div class="cal-time">11:00</div>
                     <div class="cal-slot" style="grid-column: span 3;"></div>
                     <div class="cal-slot">
-                        <div class="event yellow" style="top: 0; height: 70px;">
+                        <div class="event yellow" style="top: 0; height: 70px;" onclick="openAppointmentModal()">
                             <strong>11:30 - Leo Martins</strong>
                             <span>New patient</span>
                             <span>M. Patel</span>
@@ -183,7 +178,7 @@
                     </div>
                     <div class="cal-slot" style="grid-column: span 2;"></div>
                     <div class="cal-slot">
-                        <div class="event green" style="top: 15px; height: 80px;">
+                        <div class="event green" style="top: 15px; height: 80px;" onclick="openAppointmentModal()">
                             <strong>11:00 - Mia Wilson</strong>
                             <span>New patient</span>
                             <span>S. Khumalo</span>
@@ -195,9 +190,75 @@
     </div>
 </div>
 
+<div class="modal-backdrop" id="appointment-modal" style="display: none;">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="appointment-modal-title">New appointment</h3>
+            <button class="modal-close" onclick="closeAppointmentModal()">&times;</button>
+        </div>
+
+        <form onsubmit="saveAppointment(event)">
+            <div class="modal-body">
+                <div class="form-group-custom">
+                    <label>Patient</label>
+                    <select required>
+                        <option value="">Select patient...</option>
+                        <option>Ava Thompson (#P-083028)</option>
+                        <option>Marcus Reed (#P-091528)</option>
+                        <option>Nadia Williams (#P-100028)</option>
+                        <option>Daniel Okafor (#P-104228)</option>
+                        <option>Leo Martins (#P-113028)</option>
+                    </select>
+                </div>
+
+                <div class="form-group-custom">
+                    <label>Doctor</label>
+                    <select required>
+                        <option value="">Select doctor...</option>
+                        <option>Dr. Maya Patel</option>
+                        <option>Dr. Sipho Khumalo</option>
+                        <option>Dr. Tessa Adams</option>
+                        <option>Dr. Noah Jacobs</option>
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group-custom">
+                        <label>Date</label>
+                        <input type="date" required value="2026-10-20">
+                    </div>
+                    <div class="form-group-custom">
+                        <label>Time</label>
+                        <input type="time" required value="10:00">
+                    </div>
+                </div>
+
+                <div class="form-group-custom">
+                    <label>Reason</label>
+                    <input type="text" placeholder="e.g. General consultation" required>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" onclick="closeAppointmentModal()">Cancel</button>
+                <button type="submit" class="btn-primary">Save appointment</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row-menu" id="row-menu" style="display: none;">
+    <button onclick="rowAction('reschedule')">Reschedule</button>
+    <button onclick="rowAction('checkin')" id="row-menu-checkin">Check in</button>
+    <button onclick="rowAction('cancel')" class="danger">Cancel appointment</button>
+</div>
+
+<div class="toast" id="toast" style="display: none;"></div>
+
 @section Scripts {
     <script>
-        // Function to toggle between views
+        let currentRow = null;
+
         function toggleView() {
             var listView = document.getElementById('list-view');
             var calendarView = document.getElementById('calendar-view');
@@ -214,13 +275,64 @@
             }
         }
 
-        // Check URL parameters on page load
-        document.addEventListener("DOMContentLoaded", function() {
-            const urlParams = new URLSearchParams(window.location.search);
-            const viewMode = urlParams.get('view');
+        function openAppointmentModal() {
+            document.getElementById('appointment-modal-title').textContent = 'New appointment';
+            document.getElementById('appointment-modal').style.display = 'flex';
+        }
 
-            // If the URL says ?view=calendar, show the calendar immediately
-            if (viewMode === 'calendar') {
+        function closeAppointmentModal() {
+            document.getElementById('appointment-modal').style.display = 'none';
+        }
+
+        function saveAppointment(e) {
+            e.preventDefault();
+            closeAppointmentModal();
+            showToast('Appointment saved');
+        }
+
+        function openRowMenu(el) {
+            currentRow = el.closest('tr');
+            var status = el.getAttribute('data-status');
+            var checkinBtn = document.getElementById('row-menu-checkin');
+            checkinBtn.style.display = (status === 'Confirmed' || status === 'Requested') ? 'block' : 'none';
+
+            var menu = document.getElementById('row-menu');
+            var rect = el.getBoundingClientRect();
+            menu.style.display = 'block';
+            menu.style.position = 'absolute';
+            menu.style.top = (rect.bottom + window.scrollY + 4) + 'px';
+            menu.style.left = (rect.right - 180 + window.scrollX) + 'px';
+        }
+
+        function rowAction(action) {
+            var labels = { reschedule: 'Appointment rescheduled', checkin: 'Patient checked in', cancel: 'Appointment cancelled' };
+            document.getElementById('row-menu').style.display = 'none';
+
+            if (action === 'reschedule') {
+                openAppointmentModal();
+                document.getElementById('appointment-modal-title').textContent = 'Reschedule appointment';
+            } else {
+                showToast(labels[action]);
+            }
+        }
+
+        function showToast(message) {
+            var toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.style.display = 'block';
+            setTimeout(function () { toast.style.display = 'none'; }, 2500);
+        }
+
+        document.addEventListener('click', function (e) {
+            var menu = document.getElementById('row-menu');
+            if (menu && !menu.contains(e.target) && !e.target.classList.contains('action-menu')) {
+                menu.style.display = 'none';
+            }
+        });
+
+        document.addEventListener("DOMContentLoaded", function () {
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get('view') === 'calendar') {
                 document.getElementById('list-view').style.display = 'none';
                 document.getElementById('calendar-view').style.display = 'block';
                 document.getElementById('toggle-view-btn').innerHTML = 'List &#9662;';

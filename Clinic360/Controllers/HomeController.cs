@@ -16,11 +16,6 @@ namespace Clinic360.Controllers
             return View();
         }
 
-        // The NEW Doctor Dashboard
-        public IActionResult DoctorDashboard()
-        {
-            return View();
-        }
 
     }
 }

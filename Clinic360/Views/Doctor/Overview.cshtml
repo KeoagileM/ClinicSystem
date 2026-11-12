@@ -11,7 +11,7 @@
             <p>Your assigned appointments and patient activity for today.</p>
         </div>
         <div style="display: flex; gap: 12px;">
-            <a asp-controller="Doctor" asp-action="Appointments" class="btn-secondary" style="text-decoration: none;">
+            <a asp-controller="DoctorAppointments" asp-action="Index" class="btn-secondary" style="text-decoration: none;">
                 <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
                 View calendar
             </a>
@@ -41,7 +41,7 @@
 
             <div class="up-next-actions">
                 <a href="#" class="btn-outline-white">View appointment</a>
-                <a asp-controller="Doctor" asp-action="ClinicalRecords" class="btn-white">
+                <a asp-controller="ClinicalRecords" asp-action="Index" class="btn-white">
                     <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                     Start consultation
                 </a>
@@ -87,20 +87,20 @@
         <div class="card">
             <div class="card-header">
                 <div><h3>My agenda</h3><p>Your assigned patients for today</p></div>
-                <a href="#" class="view-all">Full calendar &rarr;</a>
+                <a asp-controller="DoctorAppointments" asp-action="Index" class="view-all">Full calendar &rarr;</a>
             </div>
             <div class="agenda-list">
                 <div class="agenda-item">
                     <div class="agenda-time">08:30</div>
-                    <span class="avatar-sm" style="background:#e0f2fe; color:#0284c7;">AT</span>
+                    <span class="avatar-sm av-blue">AT</span>
                     <div class="agenda-info"><span class="name">Ava Thompson</span><span class="reason">Follow-up</span></div>
                     <div class="agenda-status"><span class="badge success">✓ Completed</span></div>
                 </div>
                 <div class="agenda-item active">
                     <div class="agenda-time">09:15</div>
-                    <span class="avatar-sm" style="background:#dcfce7; color:#16a34a;">MR</span>
+                    <span class="avatar-sm av-green">MR</span>
                     <div class="agenda-info"><span class="name">Marcus Reed</span><span class="reason">General consultation</span></div>
-                    <div class="agenda-status"><span class="badge info">~ In progress</span><a href="#" class="open-chart">Open chart</a></div>
+                    <div class="agenda-status"><span class="badge info">~ In progress</span><a asp-controller="ClinicalRecords" asp-action="Index" class="open-chart">Open chart</a></div>
                 </div>
             </div>
         </div>

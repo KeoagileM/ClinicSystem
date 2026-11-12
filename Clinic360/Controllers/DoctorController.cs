@@ -9,14 +9,5 @@ namespace Clinic360.Web.Controllers
             return View();
         }
 
-        public IActionResult Appointments()
-        {
-            return View();
-        }
-
-        public IActionResult ClinicalRecords()
-        {
-            return View();
-        }
     }
 }

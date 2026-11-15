@@ -1,5 +1,7 @@
 ﻿@{
     ViewData["Title"] = "Appointments";
+    // You can dynamically set the layout depending on the controller calling it,
+    // but for now, we will use the default admin layout for this generic view.
     Layout = "_ReceptionistLayout";
 }
 
@@ -25,6 +27,9 @@
         </div>
     </div>
 
+    <!-- ========================================== -->
+    <!-- LIST VIEW (Default) -->
+    <!-- ========================================== -->
     <div id="list-view">
         <div class="stat-row">
             <div class="stat-box"><p>All appointments</p><h3>24</h3></div>
@@ -84,8 +89,12 @@
         </div>
     </div>
 
+    <!-- ========================================== -->
+    <!-- CALENDAR VIEW (Hidden by default) -->
+    <!-- ========================================== -->
     <div id="calendar-view" style="display: none;">
         <div class="calendar-layout">
+            <!-- Left Sidebar -->
             <div class="calendar-sidebar">
                 <div class="mini-calendar-header">
                     <span>October 2026</span>
@@ -118,8 +127,10 @@
                 </div>
             </div>
 
+            <!-- Main Calendar Grid -->
             <div class="calendar-main">
                 <div class="calendar-grid">
+                    <!-- Headers -->
                     <div class="cal-header" style="border-left: none;"></div>
                     <div class="cal-header active">MON <br><span>20</span></div>
                     <div class="cal-header">TUE <br><span>21</span></div>
@@ -129,9 +140,11 @@
                     <div class="cal-header">SAT <br><span>25</span></div>
                     <div class="cal-header">SUN <br><span>26</span></div>
 
+                    <!-- 08:00 Row -->
                     <div class="cal-time">GMT+2<br>08:00</div>
                     <div class="cal-slot grid-bg" style="grid-column: span 7;"></div>
 
+                    <!-- 09:00 Row -->
                     <div class="cal-time">09:00</div>
                     <div class="cal-slot">
                         <div class="event green" style="top: 0; height: 80px;" onclick="openAppointmentModal()">
@@ -149,6 +162,7 @@
                     </div>
                     <div class="cal-slot" style="grid-column: span 5;"></div>
 
+                    <!-- 10:00 Row -->
                     <div class="cal-time">10:00</div>
                     <div class="cal-slot" style="grid-column: span 2;"></div>
                     <div class="cal-slot">
@@ -167,6 +181,7 @@
                     </div>
                     <div class="cal-slot" style="grid-column: span 3;"></div>
 
+                    <!-- 11:00 Row -->
                     <div class="cal-time">11:00</div>
                     <div class="cal-slot" style="grid-column: span 3;"></div>
                     <div class="cal-slot">
@@ -190,6 +205,7 @@
     </div>
 </div>
 
+<!-- ============ APPOINTMENT MODAL ============ -->
 <div class="modal-backdrop" id="appointment-modal" style="display: none;">
     <div class="modal">
         <div class="modal-header">
@@ -247,12 +263,14 @@
     </div>
 </div>
 
+<!-- ============ ROW ACTION MENU ============ -->
 <div class="row-menu" id="row-menu" style="display: none;">
     <button onclick="rowAction('reschedule')">Reschedule</button>
     <button onclick="rowAction('checkin')" id="row-menu-checkin">Check in</button>
     <button onclick="rowAction('cancel')" class="danger">Cancel appointment</button>
 </div>
 
+<!-- ============ TOAST ============ -->
 <div class="toast" id="toast" style="display: none;"></div>
 
 @section Scripts {

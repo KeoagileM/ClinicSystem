@@ -79,9 +79,12 @@
                     <h4>Jamie Smith</h4>
                     <p>Administrator</p>
                 </div>
-                <a href="/Account/Login" class="sidebar-logout" title="Log out">
-                    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-                </a>
+                <!-- SECURE LOGOUT FORM -->
+                <form method="post" asp-controller="Account" asp-action="Logout" style="margin-left:auto;">
+                    <button type="submit" class="sidebar-logout" title="Log out" style="background:none;border:none;cursor:pointer;padding:0;">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                    </button>
+                </form>
             </div>
         </div>
     </aside>

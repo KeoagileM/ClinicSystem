@@ -1,13 +1,11 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
-namespace Clinic360.Web.Controllers
+namespace Clinic360.Controllers
 {
+    [Authorize(Roles = "Doctor")]
     public class DoctorController : Controller
     {
-        public IActionResult Overview()
-        {
-            return View();
-        }
-
+        public IActionResult Overview() => View();
     }
 }

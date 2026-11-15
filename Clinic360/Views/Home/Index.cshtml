@@ -1,5 +1,6 @@
 ﻿@{
-    ViewData["Title"] = "Overview";
+    ViewData["Title"] = "Clinic Overview";
+    Layout = "_Layout";
 }
 
 <div id="overview-page">
@@ -10,7 +11,7 @@
             <p>Here's what's happening at Greenway Clinic today.</p>
         </div>
         <div style="display: flex; gap: 12px;">
-            <button class="btn-secondary">View calendar</button>
+            <a asp-controller="Appointments" asp-action="Index" asp-route-view="calendar" class="btn-secondary" style="text-decoration: none;">View calendar</a>
             <button class="btn-primary">+ New appointment</button>
         </div>
     </div>
@@ -18,38 +19,20 @@
     <div class="stats-grid">
         <div class="stat-card">
             <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">📅</div>
-            <div class="stat-details">
-                <p>Appointments today</p>
-                <h2>24</h2>
-                <span class="trend up">+8% from last Monday</span>
-            </div>
-            <div class="mini-chart">
-                <div style="height: 40%;"></div><div style="height: 60%;"></div><div style="height: 100%;"></div><div style="height: 80%;"></div>
-            </div>
+            <div class="stat-details"><p>Appointments today</p><h2>24</h2><span class="trend up">+8% from last Monday</span></div>
+            <div class="mini-chart"><div style="height: 40%;"></div><div style="height: 60%;"></div><div style="height: 100%;"></div><div style="height: 80%;"></div></div>
         </div>
         <div class="stat-card">
             <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">✓</div>
-            <div class="stat-details">
-                <p>Patients seen</p>
-                <h2>8</h2>
-                <span class="trend neutral">of 24 appointments</span>
-            </div>
+            <div class="stat-details"><p>Patients seen</p><h2>8</h2><span class="trend neutral">of 24 appointments</span></div>
         </div>
         <div class="stat-card">
             <div class="stat-icon" style="background: #fef3c7; color: #d97706;">⏱</div>
-            <div class="stat-details">
-                <p>Waiting now</p>
-                <h2>5</h2>
-                <span class="trend warning">12 min average wait</span>
-            </div>
+            <div class="stat-details"><p>Waiting now</p><h2>5</h2><span class="trend warning">12 min average wait</span></div>
         </div>
         <div class="stat-card">
             <div class="stat-icon" style="background: #f3e8ff; color: #9333ea;">🩺</div>
-            <div class="stat-details">
-                <p>Doctors on duty</p>
-                <h2>4</h2>
-                <span class="trend neutral">2 available right now</span>
-            </div>
+            <div class="stat-details"><p>Doctors on duty</p><h2>4</h2><span class="trend neutral">2 available right now</span></div>
         </div>
     </div>
 
@@ -57,51 +40,28 @@
         <div class="card">
             <div class="card-header">
                 <h3>Today's schedule</h3>
-                <a href="/Appointments" class="view-all">View all &rarr;</a>
+                <a asp-controller="Appointments" asp-action="Index" class="view-all">View all &rarr;</a>
             </div>
             <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>TIME</th>
-                        <th>PATIENT</th>
-                        <th>APPOINTMENT</th>
-                        <th>DOCTOR</th>
-                        <th>STATUS</th>
-                    </tr>
-                </thead>
+                <thead><tr><th>TIME</th><th>PATIENT</th><th>APPOINTMENT</th><th>DOCTOR</th><th>STATUS</th></tr></thead>
                 <tbody>
                     <tr>
                         <td>08:30</td>
-                        <td>
-                            <div class="patient-cell">
-                                <span class="avatar-sm" style="background:#e0f2fe; color:#0284c7;">AT</span>
-                                <div class="patient-info"><span class="name">Ava Thompson</span><span class="id">#P-083028</span></div>
-                            </div>
-                        </td>
+                        <td><div class="patient-cell"><span class="avatar-sm av-blue">AT</span><div class="patient-info"><span class="name">Ava Thompson</span><span class="id">#P-083028</span></div></div></td>
                         <td>Follow-up</td>
                         <td>Dr. M. Patel</td>
                         <td><span class="badge success">✓ Completed</span></td>
                     </tr>
                     <tr>
                         <td>09:15</td>
-                        <td>
-                            <div class="patient-cell">
-                                <span class="avatar-sm" style="background:#dcfce7; color:#16a34a;">MR</span>
-                                <div class="patient-info"><span class="name">Marcus Reed</span><span class="id">#P-091528</span></div>
-                            </div>
-                        </td>
+                        <td><div class="patient-cell"><span class="avatar-sm av-green">MR</span><div class="patient-info"><span class="name">Marcus Reed</span><span class="id">#P-091528</span></div></div></td>
                         <td>General consultation</td>
                         <td>Dr. M. Patel</td>
                         <td><span class="badge info">~ In progress</span></td>
                     </tr>
                     <tr>
                         <td>10:00</td>
-                        <td>
-                            <div class="patient-cell">
-                                <span class="avatar-sm" style="background:#f3e8ff; color:#9333ea;">NW</span>
-                                <div class="patient-info"><span class="name">Nadia Williams</span><span class="id">#P-100028</span></div>
-                            </div>
-                        </td>
+                        <td><div class="patient-cell"><span class="avatar-sm av-purple">NW</span><div class="patient-info"><span class="name">Nadia Williams</span><span class="id">#P-100028</span></div></div></td>
                         <td>Annual check-up</td>
                         <td>Dr. S. Khumalo</td>
                         <td><span class="badge warning">⏱ Checked in</span></td>
@@ -109,25 +69,11 @@
                 </tbody>
             </table>
         </div>
-
         <div class="card">
-            <div class="card-header">
-                <h3>Patient queue</h3>
-                <span style="font-size: 13px; color: var(--text-muted);">5 patients waiting</span>
-            </div>
+            <div class="card-header"><h3>Patient queue</h3><span style="font-size: 13px; color: var(--text-muted);">5 patients waiting</span></div>
             <div class="queue-list">
-                <div class="queue-item">
-                    <span class="queue-num">01</span>
-                    <span class="avatar-sm" style="background:#f3e8ff; color:#9333ea;">NW</span>
-                    <div class="queue-info"><h4>Nadia Williams</h4><p>Checked in 9:42</p></div>
-                    <span class="queue-time">3 min</span>
-                </div>
-                <div class="queue-item">
-                    <span class="queue-num">02</span>
-                    <span class="avatar-sm" style="background:#fef3c7; color:#d97706;">DO</span>
-                    <div class="queue-info"><h4>Daniel Okafor</h4><p>Checked in 9:35</p></div>
-                    <span class="queue-time">10 min</span>
-                </div>
+                <div class="queue-item"><span class="queue-num">01</span><span class="avatar-sm av-purple">NW</span><div class="queue-info"><h4>Nadia Williams</h4><p>Checked in 9:42</p></div><span class="queue-time">3 min</span></div>
+                <div class="queue-item"><span class="queue-num">02</span><span class="avatar-sm av-amber">DO</span><div class="queue-info"><h4>Daniel Okafor</h4><p>Checked in 9:35</p></div><span class="queue-time">10 min</span></div>
             </div>
             <button class="btn-secondary btn-full">Open full queue &rarr;</button>
         </div>

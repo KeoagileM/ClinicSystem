@@ -11,9 +11,7 @@
 
 @if (ViewBag.Error != null)
 {
-    <div style="background:#fee2e2;color:#991b1b;padding:12px;border-radius:8px;margin-bottom:16px;font-size:13px;">
-        @ViewBag.Error
-    </div>
+    <div style="background:#fee2e2;color:#991b1b;padding:12px;border-radius:8px;margin-bottom:16px;font-size:13px;">@ViewBag.Error</div>
 }
 
 <form method="post" asp-action="Login">
@@ -24,7 +22,6 @@
             <input type="email" name="email" placeholder="name@clinic360.co.za" required>
         </div>
     </div>
-
     <div class="auth-form-group">
         <label>Password</label>
         <div class="auth-input-wrapper">
@@ -32,20 +29,14 @@
             <input type="password" name="password" placeholder="At least 6 characters" required>
         </div>
     </div>
-
     <button type="submit" class="auth-btn">
         Sign in
         <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"></path></svg>
     </button>
-
     <div class="demo-accounts-box">
         <h4>Demo Accounts</h4>
-        <div class="demo-account-row">
-            <strong>Administrator</strong>
-            <span>admin@clinic360.co.za - admin123</span>
-        </div>
+        <div class="demo-account-row"><strong>Administrator</strong><span>admin@clinic360.co.za - admin123</span></div>
     </div>
-
     <div class="auth-footer">
         New to Clinic360? <a asp-action="Register">Create account</a>
     </div>

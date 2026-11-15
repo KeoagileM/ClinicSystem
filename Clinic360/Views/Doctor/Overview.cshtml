@@ -1,0 +1,94 @@
+﻿@{
+    ViewData["Title"] = "Doctor Overview";
+    Layout = "_DoctorLayout";
+}
+
+<div id="doctor-dashboard">
+    <div class="page-header">
+        <div>
+            <p class="nav-title" style="margin-bottom: 8px;">DOCTOR WORKSPACE</p>
+            <h1>Good morning, Doctor.</h1>
+            <p>Your assigned appointments and patient activity for today.</p>
+        </div>
+        <div style="display: flex; gap: 12px;">
+            <a asp-controller="DoctorAppointments" asp-action="Index" class="btn-secondary" style="text-decoration: none;">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>View calendar
+            </a>
+            <button class="btn-primary">+ New appointment</button>
+        </div>
+    </div>
+
+    <div class="top-grid">
+        <div class="up-next-card">
+            <div class="up-next-header">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>UP NEXT • 09:15
+                </div>
+                <div class="up-next-badge">In 12 minutes</div>
+            </div>
+            <p style="font-size: 13px; opacity: 0.9; margin-bottom: 16px;">General consultation</p>
+            <div class="patient-profile">
+                <div class="patient-avatar">MR</div>
+                <div class="patient-details"><h2>Marcus Reed</h2><p>#P-091528 • 48 years • Hypertension</p></div>
+            </div>
+            <div class="up-next-actions">
+                <a href="#" class="btn-outline-white">View appointment</a>
+                <a asp-controller="ClinicalRecords" asp-action="Index" class="btn-white">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>Start consultation
+                </a>
+            </div>
+        </div>
+        <div class="date-card">
+            <p class="date-header">MONDAY</p>
+            <div class="date-display">
+                <div class="big-date"><h2>20</h2><p>October 2026</p></div>
+                <div class="shift-details">
+                    <div><span>Shift</span> <strong>08:00-16:30</strong></div>
+                    <div><span>Appointments</span> <strong>6 assigned</strong></div>
+                    <div><span>Remaining</span> <strong>4 patients</strong></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="stats-row">
+        <div class="stat-card"><div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">📅</div><div class="stat-info"><h4>My appointments</h4><h2>6</h2><p>4 remaining today</p></div></div>
+        <div class="stat-card"><div class="stat-icon" style="background: #dcfce7; color: #16a34a;">✓</div><div class="stat-info"><h4>Consultations complete</h4><h2>2</h2><p>33% of today's list</p></div></div>
+        <div class="stat-card"><div class="stat-icon" style="background: #fef3c7; color: #d97706;">📝</div><div class="stat-info"><h4>Notes to finalize</h4><h2>2</h2><p>Action required</p></div></div>
+        <div class="stat-card"><div class="stat-icon" style="background: #f3e8ff; color: #9333ea;">⏱</div><div class="stat-info"><h4>Average consultation</h4><h2>24m</h2><p>2 min under target</p></div></div>
+    </div>
+
+    <div class="bottom-grid">
+        <div class="card">
+            <div class="card-header">
+                <div><h3>My agenda</h3><p>Your assigned patients for today</p></div>
+                <a asp-controller="DoctorAppointments" asp-action="Index" class="view-all">Full calendar &rarr;</a>
+            </div>
+            <div class="agenda-list">
+                <div class="agenda-item">
+                    <div class="agenda-time">08:30</div><span class="avatar-sm av-blue">AT</span>
+                    <div class="agenda-info"><span class="name">Ava Thompson</span><span class="reason">Follow-up</span></div>
+                    <div class="agenda-status"><span class="badge success">✓ Completed</span></div>
+                </div>
+                <div class="agenda-item active">
+                    <div class="agenda-time">09:15</div><span class="avatar-sm av-green">MR</span>
+                    <div class="agenda-info"><span class="name">Marcus Reed</span><span class="reason">General consultation</span></div>
+                    <div class="agenda-status"><span class="badge info">~ In progress</span><a asp-controller="ClinicalRecords" asp-action="Index" class="open-chart">Open chart</a></div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header"><div><h3>Clinical tasks</h3><p>Items needing your attention</p></div></div>
+            <div class="task-list">
+                <div class="task-item">
+                    <div class="task-icon" style="background: #fef3c7; color: #d97706;"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg></div>
+                    <div class="task-content"><h4>Finalize consultation notes</h4><p>Marcus Reed • Today</p></div><div class="task-arrow">&rsaquo;</div>
+                </div>
+                <div class="task-item">
+                    <div class="task-icon" style="background: #f3e8ff; color: #9333ea;"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg></div>
+                    <div class="task-content"><h4>Review test results</h4><p>Ava Thompson • Received 08:42</p></div><div class="task-arrow">&rsaquo;</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,66 @@
+﻿@{
+    ViewData["Title"] = "Front Desk Overview";
+    Layout = "_ReceptionistLayout";
+}
+
+<div id="reception-overview">
+    <div class="page-header">
+        <div>
+            <p class="nav-title" style="margin-bottom: 8px;">FRONT DESK</p>
+            <h1>Good morning, Thandi.</h1>
+            <p>Patients waiting, today's appointments, and quick actions.</p>
+        </div>
+        <div style="display: flex; gap: 12px;">
+            <a asp-controller="ReceptionPatients" asp-action="Index" class="btn-secondary" style="text-decoration: none;">Register patient</a>
+            <a asp-controller="ReceptionAppointments" asp-action="Index" class="btn-primary" style="text-decoration: none;">+ New appointment</a>
+        </div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card"><div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">📅</div><div class="stat-details"><p>Appointments today</p><h2>24</h2><span class="trend up">+8% from last Monday</span></div></div>
+        <div class="stat-card"><div class="stat-icon" style="background: #fef3c7; color: #d97706;">⏱</div><div class="stat-details"><p>Waiting now</p><h2>5</h2><span class="trend warning">12 min average wait</span></div></div>
+        <div class="stat-card"><div class="stat-icon" style="background: #dcfce7; color: #16a34a;">✓</div><div class="stat-details"><p>Checked in</p><h2>5</h2><span class="trend neutral">Awaiting doctor</span></div></div>
+        <div class="stat-card"><div class="stat-icon" style="background: #f3e8ff; color: #9333ea;">📋</div><div class="stat-details"><p>New patients</p><h2>2</h2><span class="trend neutral">To be registered</span></div></div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="card">
+            <div class="card-header"><h3>Today's check-ins</h3><a asp-controller="ReceptionAppointments" asp-action="Index" class="view-all">View all &rarr;</a></div>
+            <table class="data-table">
+                <thead><tr><th>TIME</th><th>PATIENT</th><th>DOCTOR</th><th>STATUS</th><th></th></tr></thead>
+                <tbody>
+                    <tr>
+                        <td>09:15</td>
+                        <td><div class="patient-cell"><span class="avatar-sm av-green">MR</span><div class="patient-info"><span class="name">Marcus Reed</span><span class="id">#P-091528</span></div></div></td>
+                        <td>Dr. M. Patel</td>
+                        <td><span class="badge info">~ In progress</span></td>
+                        <td><button class="btn-secondary" style="font-size:12px; padding:6px 12px;">Check in</button></td>
+                    </tr>
+                    <tr>
+                        <td>10:00</td>
+                        <td><div class="patient-cell"><span class="avatar-sm av-purple">NW</span><div class="patient-info"><span class="name">Nadia Williams</span><span class="id">#P-100028</span></div></div></td>
+                        <td>Dr. S. Khumalo</td>
+                        <td><span class="badge warning">⏱ Checked in</span></td>
+                        <td><button class="btn-secondary" style="font-size:12px; padding:6px 12px;" disabled>Checked in</button></td>
+                    </tr>
+                    <tr>
+                        <td>10:30</td>
+                        <td><div class="patient-cell"><span class="avatar-sm av-amber">DO</span><div class="patient-info"><span class="name">Daniel Okafor</span><span class="id">#P-104228</span></div></div></td>
+                        <td>Dr. T. Adams</td>
+                        <td><span class="badge info">○ Confirmed</span></td>
+                        <td><button class="btn-primary" style="font-size:12px; padding:6px 12px;">Check in</button></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card">
+            <div class="card-header"><h3>Waiting queue</h3><span style="font-size: 13px; color: var(--text-muted);">5 patients</span></div>
+            <div class="queue-list">
+                <div class="queue-item"><span class="queue-num">01</span><span class="avatar-sm av-purple">NW</span><div class="queue-info"><h4>Nadia Williams</h4><p>Checked in 9:42</p></div><span class="queue-time">3 min</span></div>
+                <div class="queue-item"><span class="queue-num">02</span><span class="avatar-sm av-amber">DO</span><div class="queue-info"><h4>Daniel Okafor</h4><p>Checked in 9:35</p></div><span class="queue-time">10 min</span></div>
+                <div class="queue-item"><span class="queue-num">03</span><span class="avatar-sm av-blue">AT</span><div class="queue-info"><h4>Ava Thompson</h4><p>Checked in 9:20</p></div><span class="queue-time">25 min</span></div>
+            </div>
+            <button class="btn-secondary btn-full">Open full queue &rarr;</button>
+        </div>
+    </div>
+</div>

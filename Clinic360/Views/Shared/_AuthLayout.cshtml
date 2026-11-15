@@ -4,7 +4,6 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Clinic360</title>
-
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,40 +12,23 @@
 <body>
 
     <div class="auth-container">
-        <!-- Left Branding Panel -->
         <div class="auth-brand-panel">
             <div class="auth-brand-header">
                 <div class="brand-logo">✚</div>
                 Clinic360
             </div>
-
             <div class="auth-brand-content">
                 <p class="subtitle">Care, connected</p>
                 <h1>One clinic.<br>One clear view.</h1>
                 <p class="description">Securely coordinate appointments, patient care, clinical records, and your clinic team.</p>
-
                 <div class="auth-features">
-                    <div class="auth-feature-item">
-                        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" /></svg>
-                        Role-based clinic access
-                    </div>
-                    <div class="auth-feature-item">
-                        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" /></svg>
-                        Connected patient workflows
-                    </div>
-                    <div class="auth-feature-item">
-                        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" /></svg>
-                        Private local demonstration
-                    </div>
+                    <div class="auth-feature-item"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" /></svg>Role-based clinic access</div>
+                    <div class="auth-feature-item"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" /></svg>Connected patient workflows</div>
+                    <div class="auth-feature-item"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" /></svg>Private local demonstration</div>
                 </div>
             </div>
-
-            <div class="auth-brand-footer">
-                Clinic360 demonstration - Synthetic data only
-            </div>
+            <div class="auth-brand-footer">Clinic360 demonstration - Synthetic data only</div>
         </div>
-
-        <!-- Right Form Panel -->
         <div class="auth-form-panel">
             <div class="auth-form-wrapper">
                 @RenderBody()

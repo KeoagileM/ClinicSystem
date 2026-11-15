@@ -3,12 +3,13 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Add services to the container.
 builder.Services.AddControllersWithViews();
 
-// 1. Register our Database Service
+// Register our Database Service
 builder.Services.AddSingleton<DatabaseService>();
 
-// 2. Register Cookie Authentication (THIS IS WHAT WAS MISSING)
+// Register Cookie Authentication
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -20,14 +21,13 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
 var app = builder.Build();
 
-// Force database creation and seeding
+// Force database creation and seeding on startup
 var dbService = app.Services.GetRequiredService<DatabaseService>();
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
 
-// 3. Enable Authentication & Authorization in the pipeline
 app.UseAuthentication();
 app.UseAuthorization();
 

@@ -1,0 +1,122 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Clinic360</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/style.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body>
+
+    <aside class="sidebar sidebar-reception">
+        <div class="brand">
+            <div class="brand-logo">✚</div>
+            <div class="brand-text">
+                <h1>Clinic360</h1>
+                <p>Care, connected.</p>
+            </div>
+        </div>
+
+        <div class="sidebar-role">
+            <span class="role-dot" style="background:#d97706;"></span>
+            Front desk
+        </div>
+
+        <div class="nav-section">
+            <p class="nav-title">Workspace</p>
+
+            <a class="nav-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "Reception" ? "active" : "")" asp-controller="Reception" asp-action="Overview">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                Overview
+            </a>
+
+            <a class="nav-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "ReceptionAppointments" ? "active" : "")" asp-controller="ReceptionAppointments" asp-action="Index">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                Appointments
+                <span class="nav-badge">12</span>
+            </a>
+
+            <a class="nav-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "ReceptionPatients" ? "active" : "")" asp-controller="ReceptionPatients" asp-action="Index">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                Patients
+            </a>
+
+            <a class="nav-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "ReceptionNotification" ? "active" : "")" asp-controller="ReceptionNotification" asp-action="Index">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+                Notifications
+            </a>
+        </div>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-queue">
+                <div class="queue-count">5</div>
+                <div class="queue-info">
+                    <h5>In queue</h5>
+                    <p>Avg wait 12 min</p>
+                </div>
+            </div>
+
+            <div class="sidebar-quick">
+                <h5>Quick actions</h5>
+                <a asp-controller="Patients" asp-action="Index">
+                    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 4v16m8-8H4"></path></svg>
+                    Register patient
+                </a>
+                <a asp-controller="Appointments" asp-action="Index">
+                    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 4v16m8-8H4"></path></svg>
+                    Book appointment
+                </a>
+            </div>
+
+            <div class="user-profile">
+                <div class="avatar" style="background: #fef3c7; color: #d97706;">TM</div>
+                <div class="user-info">
+                    <h4>Thandi Mokoena</h4>
+                    <p>Receptionist</p>
+                </div>
+                <form method="post" asp-controller="Account" asp-action="Logout" style="margin-left:auto;">
+                    <button type="submit" class="sidebar-logout" title="Log out" style="background:none;border:none;cursor:pointer;padding:0;">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+        <header class="topbar">
+            <div class="search-bar">
+                <svg width="18" height="18" fill="none" stroke="var(--text-muted)" stroke-width="2" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                <input type="text" placeholder="Search patients, appointments...">
+                <kbd>⌘ K</kbd>
+            </div>
+            <div class="topbar-right">
+                <div class="role-switcher">
+                    <select onchange="if (this.value) window.location.href = this.value;">
+                        <option value="">Switch role…</option>
+                        <option value="/Home/Index">Administrator</option>
+                        <option value="/Doctor/Overview">Doctor</option>
+                        <option value="/Reception/Overview" selected>Receptionist</option>
+                    </select>
+                </div>
+                <a asp-controller="Notifications" asp-action="Index" class="notification-icon" style="text-decoration:none; color:inherit; position:relative; cursor:pointer;">
+                    <svg width="20" height="20" fill="none" stroke="var(--text-muted)" stroke-width="2" viewBox="0 0 24 24"><path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+                    <span class="notification-dot"></span>
+                </a>
+                <div class="date-display">
+                    Monday
+                    <strong>20 October 2026</strong>
+                </div>
+            </div>
+        </header>
+
+        @RenderBody()
+    </main>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

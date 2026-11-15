@@ -9,12 +9,19 @@
     <p>Enter your details to access your clinic workspace.</p>
 </div>
 
-<form method="post">
+@if (ViewBag.Error != null)
+{
+    <div style="background:#fee2e2;color:#991b1b;padding:12px;border-radius:8px;margin-bottom:16px;font-size:13px;">
+        @ViewBag.Error
+    </div>
+}
+
+<form method="post" asp-action="Login">
     <div class="auth-form-group">
         <label>Email address</label>
         <div class="auth-input-wrapper">
             <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
-            <input type="email" placeholder="name@clinic360.co.za" required>
+            <input type="email" name="email" placeholder="name@clinic360.co.za" required>
         </div>
     </div>
 
@@ -22,7 +29,7 @@
         <label>Password</label>
         <div class="auth-input-wrapper">
             <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
-            <input type="password" placeholder="At least 6 characters" required>
+            <input type="password" name="password" placeholder="At least 6 characters" required>
         </div>
     </div>
 
@@ -37,13 +44,9 @@
             <strong>Administrator</strong>
             <span>admin@clinic360.co.za - admin123</span>
         </div>
-        <div class="demo-account-row">
-            <strong>Doctor</strong>
-            <span>doctor@clinic360.co.za - doctor123</span>
-        </div>
     </div>
 
     <div class="auth-footer">
-        New to Clinic360? <a href="/Account/Register">Create account</a>
+        New to Clinic360? <a asp-action="Register">Create account</a>
     </div>
 </form>

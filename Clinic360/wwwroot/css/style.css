@@ -2146,3 +2146,81 @@ body {
         color: var(--text-muted);
         font-family: monospace;
     }
+
+/* =========================================
+   ROLE SELECTION CARDS (Register Page)
+   ========================================= */
+
+.role-selection-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f172a;
+    margin-bottom: 12px;
+    margin-top: 8px;
+}
+
+.role-cards-container {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.role-card {
+    background: white;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px 12px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+    .role-card:hover {
+        border-color: #94a3b8;
+        background: #f8fafc;
+    }
+
+    /* Active State - Now matches Clinic360 Brand */
+    .role-card.active {
+        border-color: var(--primary);
+        background: var(--primary-light);
+    }
+
+    .role-card svg {
+        width: 32px;
+        height: 32px;
+        margin-bottom: 12px;
+        color: #64748b; /* Default gray icon */
+        transition: color 0.2s ease;
+    }
+
+    /* Icon turns primary green when active */
+    .role-card.active svg {
+        color: var(--primary);
+    }
+
+    .role-card h4 {
+        font-size: 14px;
+        font-weight: 700;
+        color: #0f172a;
+        margin-bottom: 4px;
+    }
+
+    .role-card p {
+        font-size: 11px;
+        color: var(--text-muted);
+        line-height: 1.3;
+    }
+
+/* Hide the actual radio buttons */
+.role-input {
+    display: none;
+}

@@ -1,8 +1,6 @@
 ﻿@model List<Clinic360.ViewModels.AppointmentViewModel>
 @{
     ViewData["Title"] = "Appointments";
-    // You can dynamically set the layout depending on the controller calling it,
-    // but for now, we will use the default admin layout for this generic view.
     Layout = "_ReceptionistLayout";
 
     // Calendar Config
@@ -185,13 +183,6 @@
                 <div class="calendar-grid">
                     <!-- Headers -->
                     <div class="cal-header" style="border-left: none;"></div>
-                    <div class="cal-header active">MON <br><span>20</span></div>
-                    <div class="cal-header">TUE <br><span>21</span></div>
-                    <div class="cal-header">WED <br><span>22</span></div>
-                    <div class="cal-header">THU <br><span>23</span></div>
-                    <div class="cal-header">FRI <br><span>24</span></div>
-                    <div class="cal-header">SAT <br><span>25</span></div>
-                    <div class="cal-header">SUN <br><span>26</span></div>
 
                     @for (int i = 0; i < 7; i++)
                     {
@@ -326,13 +317,8 @@
     </form>
 </div>
 
-<!-- ============ TOAST ============ -->
-<div class="toast" id="toast" style="display: none;"></div>
-
 @section Scripts {
     <script>
-        let currentRow = null;
-
         function toggleView() {
             var listView = document.getElementById('list-view');
             var calendarView = document.getElementById('calendar-view');
@@ -390,14 +376,7 @@
             document.getElementById('appointment-modal').style.display = 'none';
         }
 
-        function saveAppointment(e) {
-            e.preventDefault();
-            closeAppointmentModal();
-            showToast('Appointment saved');
-        }
-
         function openRowMenu(el) {
-            currentRow = el.closest('tr');
             var status = el.getAttribute('data-status');
             var row = el.closest('tr');
             var id = row.getAttribute('data-id');

@@ -681,7 +681,6 @@ body {
         margin-top: 16px;
     }
 
-
 /* --- DOCTOR DASHBOARD --- */
 #doctor-dashboard {
     padding: 32px;
@@ -1154,6 +1153,7 @@ body {
         display: flex;
         gap: 24px;
         margin-top: 24px;
+
     }
 
     #appointments-page .calendar-sidebar {
@@ -1163,6 +1163,11 @@ body {
         border-radius: var(--radius-lg);
         border: 1px solid var(--border);
         height: fit-content;
+        /* THIS ADDS THE RESIZE HANDLE */
+        resize: horizontal;
+        overflow: auto;
+        min-width: 220px;
+        max-width: 450px;
     }
 
     #appointments-page .mini-calendar-header {
@@ -1250,13 +1255,15 @@ body {
         background: white;
         border-radius: var(--radius-lg);
         border: 1px solid var(--border);
-        overflow: hidden;
+        overflow-x: auto; /* Allow horizontal scroll if needed */
     }
 
     #appointments-page .calendar-grid {
         display: grid;
-        grid-template-columns: 60px repeat(7, 1fr);
-        height: 800px;
+        /* The first column is now a variable (default 80px) */
+        grid-template-columns: var(--time-col-width, 80px) repeat(7, minmax(120px, 1fr));
+        grid-auto-rows: 150px;
+        min-width: 900px;
     }
 
     #appointments-page .cal-header {
@@ -1267,6 +1274,10 @@ body {
         font-size: 12px;
         font-weight: 600;
         color: var(--text-muted);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
     }
 
         #appointments-page .cal-header.active {
@@ -1289,15 +1300,24 @@ body {
         padding: 8px;
         text-align: right;
         font-size: 11px;
+        font-weight: 600;
         color: var(--text-muted);
-        border-bottom: 1px solid #f1f5f9;
+        border-bottom: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+        position: relative;
+        top: -8px; /* Pulls the text up to align with the line */
+        background: white;
+        display: flex;
+        justify-content: flex-end;
+        align-items: flex-start;
     }
 
     #appointments-page .cal-slot {
-        border-bottom: 1px solid #f1f5f9;
+        border-bottom: 1px solid var(--border);
         border-left: 1px solid var(--border);
-        position: relative;
-        min-height: 60px;
+        position: relative; /* Essential for positioning events inside */
+        width: 100%;
+        height: 100%;
     }
 
         #appointments-page .cal-slot.grid-bg {
@@ -1313,9 +1333,19 @@ body {
         border-radius: 6px;
         font-size: 11px;
         border-left: 3px solid;
-        overflow: hidden;
         cursor: pointer;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        z-index: 5;
+        /* NEW: This makes the box resizable */
+        overflow: auto;
+        resize: vertical; /* Use 'both' if you want them to drag the sides too */
+        min-height: 40px; /* Prevent it from shrinking too small */
     }
+
+        /* Optional: Make the resize handle look a bit nicer */
+        #appointments-page .event::-webkit-resizer {
+            background-color: transparent;
+        }
 
         #appointments-page .event strong {
             display: block;
@@ -1989,7 +2019,7 @@ body {
     }
 
 /* =========================================
-   AUTHENTICATION PAGES (Login & Register)
+   AUTHENTICATION PAGES
    ========================================= */
 
 .auth-container {
@@ -2272,7 +2302,6 @@ body {
         font-family: monospace;
     }
 
-
 /* =========================================
    ROLE-SPECIFIC SIDEBARS & EXTRAS
    ========================================= */
@@ -2484,6 +2513,81 @@ body {
 .avatar-sm.av-slate {
     background: #e2e8f0;
     color: #475569;
+}
+
+/* =========================================
+   ROLE SELECTION CARDS (Register Page)
+   ========================================= */
+
+.role-selection-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f172a;
+    margin-bottom: 12px;
+    margin-top: 8px;
+}
+
+.role-cards-container {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.role-card {
+    background: white;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px 12px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+    .role-card:hover {
+        border-color: #94a3b8;
+        background: #f8fafc;
+    }
+
+    .role-card.active {
+        border-color: var(--primary);
+        background: var(--primary-light);
+    }
+
+    .role-card svg {
+        width: 32px;
+        height: 32px;
+        margin-bottom: 12px;
+        color: #64748b;
+        transition: color 0.2s ease;
+    }
+
+    .role-card.active svg {
+        color: var(--primary);
+    }
+
+    .role-card h4 {
+        font-size: 14px;
+        font-weight: 700;
+        color: #0f172a;
+        margin-bottom: 4px;
+    }
+
+    .role-card p {
+        font-size: 11px;
+        color: var(--text-muted);
+        line-height: 1.3;
+    }
+
+.role-input {
+    display: none;
 }
 
 /* =========================================

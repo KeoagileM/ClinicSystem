@@ -1,8 +1,27 @@
-﻿@{
+﻿@model List<Clinic360.ViewModels.AppointmentViewModel>
+@{
     ViewData["Title"] = "Appointments";
     // You can dynamically set the layout depending on the controller calling it,
     // but for now, we will use the default admin layout for this generic view.
     Layout = "_ReceptionistLayout";
+
+    // Calendar Config
+    var startHour = 8;
+    var endHour = 18;
+
+    // LIST VIEW DATE LOGIC (Uses the URL date or defaults to today)
+    var selectedDate = ViewBag.SelectedDate != null ? (DateTime)ViewBag.SelectedDate : DateTime.Today;
+    var prevDate = selectedDate.AddDays(-1).ToString("yyyy-MM-dd");
+    var nextDate = selectedDate.AddDays(1).ToString("yyyy-MM-dd");
+
+    // CALENDAR VIEW DATE LOGIC (Always shows the week of the selected date)
+    var startOfWeek = selectedDate.AddDays(-1 * ((7 + (selectedDate.DayOfWeek - DayOfWeek.Monday)) % 7));
+
+    // Mini Calendar Logic
+    var firstOfMonth = new DateTime(selectedDate.Year, selectedDate.Month, 1);
+    int daysInMonth = DateTime.DaysInMonth(selectedDate.Year, selectedDate.Month);
+    int startDayOfWeek = (int)firstOfMonth.DayOfWeek;
+    startDayOfWeek = startDayOfWeek == 0 ? 6 : startDayOfWeek - 1;
 }
 
 <div id="appointments-page">
@@ -16,12 +35,13 @@
     </div>
 
     <div class="page-controls">
-        <div class="date-nav">
-            <button class="btn-secondary">&lsaquo;</button>
-            <button class="btn-secondary date-btn">Monday, 20 October 2026</button>
-            <button class="btn-secondary">&rsaquo;</button>
+        <!-- Date Nav (Hidden in Calendar View) -->
+        <div class="date-nav" id="date-nav-container">
+            <a href="@Url.Action("Index", new { date = prevDate })" class="btn-secondary" style="text-decoration:none; padding: 10px 16px;">&lsaquo;</a>
+            <button class="btn-secondary date-btn">@selectedDate.ToString("dddd, dd MMMM yyyy")</button>
+            <a href="@Url.Action("Index", new { date = nextDate })" class="btn-secondary" style="text-decoration:none; padding: 10px 16px;">&rsaquo;</a>
         </div>
-        <div style="display: flex; gap: 12px;">
+        <div style="display: flex; gap: 12px; margin-left: auto;">
             <button class="btn-secondary">Filter</button>
             <button class="btn-secondary" id="toggle-view-btn" onclick="toggleView()">Week &#9662;</button>
         </div>
@@ -32,10 +52,10 @@
     <!-- ========================================== -->
     <div id="list-view">
         <div class="stat-row">
-            <div class="stat-box"><p>All appointments</p><h3>24</h3></div>
-            <div class="stat-box"><p>Checked in</p><h3>5</h3></div>
-            <div class="stat-box"><p>Completed</p><h3>8</h3></div>
-            <div class="stat-box"><p>Cancelled</p><h3>2</h3></div>
+            <div class="stat-box"><p>All appointments</p><h3>@(Model?.Count ?? 0)</h3></div>
+            <div class="stat-box"><p>Checked in</p><h3>@(Model?.Count(a => a.Status == "CheckedIn") ?? 0)</h3></div>
+            <div class="stat-box"><p>Completed</p><h3>@(Model?.Count(a => a.Status == "Completed") ?? 0)</h3></div>
+            <div class="stat-box"><p>Cancelled</p><h3>@(Model?.Count(a => a.Status == "Cancelled") ?? 0)</h3></div>
         </div>
 
         <div class="table-container">
@@ -52,38 +72,58 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr>
-                        <td>08:30</td>
-                        <td><div class="patient-cell"><span class="avatar-sm av-blue">AT</span><div class="patient-info"><span class="name">Ava Thompson</span><span class="id">#P-083028</span></div></div></td>
-                        <td>Follow-up</td>
-                        <td>Dr. M. Patel</td>
-                        <td><span class="badge success">✓ Completed</span></td>
-                        <td><span class="action-menu" data-status="Completed" onclick="openRowMenu(this)">...</span></td>
-                    </tr>
-                    <tr>
-                        <td>09:15</td>
-                        <td><div class="patient-cell"><span class="avatar-sm av-green">MR</span><div class="patient-info"><span class="name">Marcus Reed</span><span class="id">#P-091528</span></div></div></td>
-                        <td>General consultation</td>
-                        <td>Dr. M. Patel</td>
-                        <td><span class="badge info">~ In progress</span></td>
-                        <td><span class="action-menu" data-status="InProgress" onclick="openRowMenu(this)">...</span></td>
-                    </tr>
-                    <tr>
-                        <td>10:00</td>
-                        <td><div class="patient-cell"><span class="avatar-sm av-purple">NW</span><div class="patient-info"><span class="name">Nadia Williams</span><span class="id">#P-100028</span></div></div></td>
-                        <td>Annual check-up</td>
-                        <td>Dr. S. Khumalo</td>
-                        <td><span class="badge warning">⏱ Checked in</span></td>
-                        <td><span class="action-menu" data-status="CheckedIn" onclick="openRowMenu(this)">...</span></td>
-                    </tr>
-                    <tr>
-                        <td>10:30</td>
-                        <td><div class="patient-cell"><span class="avatar-sm av-amber">DO</span><div class="patient-info"><span class="name">Daniel Okafor</span><span class="id">#P-104228</span></div></div></td>
-                        <td>Consultation</td>
-                        <td>Dr. T. Adams</td>
-                        <td><span class="badge info">○ Confirmed</span></td>
-                        <td><span class="action-menu" data-status="Confirmed" onclick="openRowMenu(this)">...</span></td>
-                    </tr>
+                    @if (Model == null || !Model.Any())
+                    {
+                        <tr>
+                            <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 32px;">
+                                No appointments scheduled for this day.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var appt in Model)
+                        {
+                            <tr data-id="@appt.AppointmentId">
+                                <td>@appt.StartTime.ToString("HH:mm")</td>
+                                <td>
+                                    <div class="patient-cell">
+                                        <span class="avatar-sm @appt.AvatarColorClass">@appt.AvatarInitials</span>
+                                        <div class="patient-info">
+                                            <span class="name">@appt.PatientName</span>
+                                            <span class="id">@appt.PatientNumber</span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>@appt.Reason</td>
+                                <td>
+                                    <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:@appt.ColorHex; margin-right:6px;"></span>
+                                    @appt.DoctorName
+                                </td>
+                                <td>
+                                    @switch (appt.Status)
+                                    {
+                                        case "Completed":
+                                            <span class="badge success">✓ Completed</span>
+                                            break;
+                                        case "InProgress":
+                                            <span class="badge info">~ In progress</span>
+                                            break;
+                                        case "CheckedIn":
+                                            <span class="badge warning">⏱ Checked in</span>
+                                            break;
+                                        case "Cancelled":
+                                            <span class="badge" style="background:#fee2e2; color:#dc2626;">✕ Cancelled</span>
+                                            break;
+                                        default:
+                                            <span class="badge info">○ Confirmed</span>
+                                            break;
+                                    }
+                                </td>
+                                <td><span class="action-menu" data-status="@appt.Status" onclick="openRowMenu(this)">...</span></td>
+                            </tr>
+                        }
+                    }
                 </tbody>
             </table>
         </div>
@@ -97,16 +137,22 @@
             <!-- Left Sidebar -->
             <div class="calendar-sidebar">
                 <div class="mini-calendar-header">
-                    <span>October 2026</span>
+                    <span>@selectedDate.ToString("MMMM yyyy")</span>
                     <span style="color: var(--text-muted); font-size: 12px;">&lsaquo; &rsaquo;</span>
                 </div>
                 <div class="mini-calendar-grid">
                     <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
-                    <span>28</span><span>29</span><span>30</span><span>1</span><span>2</span><span>3</span><span>4</span>
-                    <span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span>
-                    <span>12</span><span>13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span>
-                    <span>19</span><span class="active">20</span><span>21</span><span>22</span><span>23</span><span>24</span><span>25</span>
-                    <span>26</span><span>27</span><span>28</span><span>29</span><span>30</span><span>31</span><span></span>
+
+                    @for (int i = 0; i < startDayOfWeek; i++)
+                    {
+                        <span></span>
+                    }
+
+                    @for (int day = 1; day <= daysInMonth; day++)
+                    {
+                        var isToday = (day == selectedDate.Day);
+                        <span class="@(isToday ? "active" : "")">@day</span>
+                    }
                 </div>
 
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
@@ -115,15 +161,22 @@
                 </div>
 
                 <div class="doctor-filters">
-                    <label><input type="checkbox" checked> <span class="doctor-dot" style="background: #10b981;"></span> Dr. Maya Patel</label>
-                    <label><input type="checkbox" checked> <span class="doctor-dot" style="background: #0ea5e9;"></span> Dr. Sipho Khumalo</label>
-                    <label><input type="checkbox" checked> <span class="doctor-dot" style="background: #8b5cf6;"></span> Dr. Tessa Adams</label>
-                    <label><input type="checkbox" checked> <span class="doctor-dot" style="background: #f59e0b;"></span> Dr. Noah Jacobs</label>
+                    @if (ViewBag.DoctorFilters != null)
+                    {
+                        foreach (var doc in ViewBag.DoctorFilters)
+                        {
+                            <label>
+                                <input type="checkbox" class="doctor-checkbox" value="@doc.DoctorName" checked onchange="filterCalendar()">
+                                <span class="doctor-dot" style="background: @doc.ColorHex;"></span>
+                                @doc.DoctorName
+                            </label>
+                        }
+                    }
                 </div>
 
                 <div class="calendar-stats">
-                    <div><h4>24</h4><p>appointments</p></div>
-                    <div style="text-align: right;"><h4>5</h4><p>waiting</p></div>
+                    <div><h4>@(Model?.Count ?? 0)</h4><p>appointments today</p></div>
+                    <div style="text-align: right;"><h4>@(Model?.Count(a => a.Status == "CheckedIn") ?? 0)</h4><p>waiting</p></div>
                 </div>
             </div>
 
@@ -140,65 +193,57 @@
                     <div class="cal-header">SAT <br><span>25</span></div>
                     <div class="cal-header">SUN <br><span>26</span></div>
 
-                    <!-- 08:00 Row -->
-                    <div class="cal-time">GMT+2<br>08:00</div>
-                    <div class="cal-slot grid-bg" style="grid-column: span 7;"></div>
+                    @for (int i = 0; i < 7; i++)
+                    {
+                        var currentDay = startOfWeek.AddDays(i);
+                        var isToday = (currentDay.Date == selectedDate.Date);
 
-                    <!-- 09:00 Row -->
-                    <div class="cal-time">09:00</div>
-                    <div class="cal-slot">
-                        <div class="event green" style="top: 0; height: 80px;" onclick="openAppointmentModal()">
-                            <strong>08:30 - Ava Thompson</strong>
-                            <span>Follow-up</span>
-                            <span>M. Patel</span>
+                        <div class="cal-header @(isToday ? "active" : "")">
+                            @currentDay.ToString("ddd").ToUpper() <br>
+                            <span>@currentDay.Day</span>
                         </div>
-                    </div>
-                    <div class="cal-slot">
-                        <div class="event red" style="top: 30px; height: 70px;" onclick="openAppointmentModal()">
-                            <strong>09:00 - Daniel Okafor</strong>
-                            <span>Consultation</span>
-                            <span>T. Adams</span>
-                        </div>
-                    </div>
-                    <div class="cal-slot" style="grid-column: span 5;"></div>
+                    }
 
-                    <!-- 10:00 Row -->
-                    <div class="cal-time">10:00</div>
-                    <div class="cal-slot" style="grid-column: span 2;"></div>
-                    <div class="cal-slot">
-                        <div class="event purple" style="top: 0; height: 80px;" onclick="openAppointmentModal()">
-                            <strong>10:00 - Nadia Williams</strong>
-                            <span>Annual check-up</span>
-                            <span>S. Khumalo</span>
-                        </div>
-                    </div>
-                    <div class="cal-slot">
-                        <div class="event purple" style="top: 15px; height: 70px;" onclick="openAppointmentModal()">
-                            <strong>10:30 - Priya Nair</strong>
-                            <span>Follow-up</span>
-                            <span>S. Khumalo</span>
-                        </div>
-                    </div>
-                    <div class="cal-slot" style="grid-column: span 3;"></div>
+                    <!-- DYNAMIC HOURS ROWS -->
+                    @for (int hour = startHour; hour <= endHour; hour++)
+                    {
+                        var timeString = $"{hour:D2}:00";
+                        <div class="cal-time">@timeString</div>
 
-                    <!-- 11:00 Row -->
-                    <div class="cal-time">11:00</div>
-                    <div class="cal-slot" style="grid-column: span 3;"></div>
-                    <div class="cal-slot">
-                        <div class="event yellow" style="top: 0; height: 70px;" onclick="openAppointmentModal()">
-                            <strong>11:30 - Leo Martins</strong>
-                            <span>New patient</span>
-                            <span>M. Patel</span>
-                        </div>
-                    </div>
-                    <div class="cal-slot" style="grid-column: span 2;"></div>
-                    <div class="cal-slot">
-                        <div class="event green" style="top: 15px; height: 80px;" onclick="openAppointmentModal()">
-                            <strong>11:00 - Mia Wilson</strong>
-                            <span>New patient</span>
-                            <span>S. Khumalo</span>
-                        </div>
-                    </div>
+                        @for (int i = 0; i < 7; i++)
+                        {
+                            var currentDayDate = startOfWeek.AddDays(i);
+
+                            <div class="cal-slot"
+                                 onclick="openSlotModal('@currentDayDate.ToString("yyyy-MM-dd")', '@timeString')"
+                                 style="cursor: pointer;">
+
+                                <!-- CALENDAR USES WeeklyAppointments -->
+                                @if (ViewBag.WeeklyAppointments != null)
+                                {
+                                    foreach (var appt in ((List<Clinic360.ViewModels.AppointmentViewModel>)ViewBag.WeeklyAppointments)
+                                    .Where(a => a.StartTime.Date == currentDayDate.Date && a.StartTime.Hour == hour)
+                                    .OrderBy(a => a.StartTime))
+                                    {
+                                        var topPosition = appt.StartTime.Minute * 2.5;
+                                        var eventHeight = 75;
+
+                                        <div class="event"
+                                             style="top: @(topPosition)px; height: @(eventHeight)px;
+                                                                    background-color: @(appt.ColorHex)20;
+                                                                    border-left: 3px solid @appt.ColorHex;
+                                                                    color: #0f172a;"
+                                             data-doctor="@appt.DoctorName"
+                                             onclick="event.stopPropagation(); openAppointmentModal()">
+                                            <strong>@appt.StartTime.ToString("HH:mm") - @appt.PatientName</strong>
+                                            <span>@appt.Reason</span>
+                                            <span>@appt.DoctorName</span>
+                                        </div>
+                                    }
+                                }
+                            </div>
+                        }
+                    }
                 </div>
             </div>
         </div>
@@ -213,45 +258,51 @@
             <button class="modal-close" onclick="closeAppointmentModal()">&times;</button>
         </div>
 
-        <form onsubmit="saveAppointment(event)">
+        <form method="post" asp-action="Create">
+            <input type="hidden" name="returnDate" value="@selectedDate.ToString("yyyy-MM-dd")" />
             <div class="modal-body">
                 <div class="form-group-custom">
                     <label>Patient</label>
-                    <select required>
+                    <select name="patientId" required>
                         <option value="">Select patient...</option>
-                        <option>Ava Thompson (#P-083028)</option>
-                        <option>Marcus Reed (#P-091528)</option>
-                        <option>Nadia Williams (#P-100028)</option>
-                        <option>Daniel Okafor (#P-104228)</option>
-                        <option>Leo Martins (#P-113028)</option>
+                        @if (ViewBag.Patients != null)
+                        {
+                            foreach (var p in ViewBag.Patients)
+                            {
+                                <option value="@p.Value">@p.Text</option>
+                            }
+                        }
                     </select>
                 </div>
 
                 <div class="form-group-custom">
                     <label>Doctor</label>
-                    <select required>
+                    <select name="doctorId" required>
                         <option value="">Select doctor...</option>
-                        <option>Dr. Maya Patel</option>
-                        <option>Dr. Sipho Khumalo</option>
-                        <option>Dr. Tessa Adams</option>
-                        <option>Dr. Noah Jacobs</option>
+                        @if (ViewBag.Doctors != null)
+                        {
+                            foreach (var d in ViewBag.Doctors)
+                            {
+                                <option value="@d.Value">@d.Text</option>
+                            }
+                        }
                     </select>
                 </div>
 
                 <div class="form-row">
                     <div class="form-group-custom">
                         <label>Date</label>
-                        <input type="date" required value="2026-10-20">
+                        <input type="date" id="modal-date" name="date" required>
                     </div>
                     <div class="form-group-custom">
                         <label>Time</label>
-                        <input type="time" required value="10:00">
+                        <input type="time" id="modal-time" name="time" required>
                     </div>
                 </div>
 
                 <div class="form-group-custom">
                     <label>Reason</label>
-                    <input type="text" placeholder="e.g. General consultation" required>
+                    <input type="text" name="reason" placeholder="e.g. General consultation" required>
                 </div>
             </div>
 
@@ -265,9 +316,14 @@
 
 <!-- ============ ROW ACTION MENU ============ -->
 <div class="row-menu" id="row-menu" style="display: none;">
-    <button onclick="rowAction('reschedule')">Reschedule</button>
-    <button onclick="rowAction('checkin')" id="row-menu-checkin">Check in</button>
-    <button onclick="rowAction('cancel')" class="danger">Cancel appointment</button>
+    <form id="action-form" method="post" asp-action="UpdateStatus">
+        <input type="hidden" name="returnDate" value="@selectedDate.ToString("yyyy-MM-dd")" />
+        <input type="hidden" name="id" id="action-id" value="" />
+        <input type="hidden" name="status" id="action-status" value="" />
+        <button type="button" onclick="submitAction('Confirmed')">Reschedule</button>
+        <button type="button" onclick="submitAction('CheckedIn')" id="row-menu-checkin">Check in</button>
+        <button type="button" onclick="submitAction('Cancelled')" class="danger">Cancel appointment</button>
+    </form>
 </div>
 
 <!-- ============ TOAST ============ -->
@@ -281,20 +337,52 @@
             var listView = document.getElementById('list-view');
             var calendarView = document.getElementById('calendar-view');
             var btn = document.getElementById('toggle-view-btn');
+            var dateNav = document.getElementById('date-nav-container');
 
             if (listView.style.display === 'none') {
                 listView.style.display = 'block';
                 calendarView.style.display = 'none';
+                dateNav.style.display = 'flex';
                 btn.innerHTML = 'Week &#9662;';
             } else {
                 listView.style.display = 'none';
                 calendarView.style.display = 'block';
+                dateNav.style.display = 'none';
                 btn.innerHTML = 'List &#9662;';
             }
         }
 
+        function filterCalendar() {
+            var checkedDocs = Array.from(document.querySelectorAll('.doctor-checkbox:checked')).map(cb => cb.value);
+            var events = document.querySelectorAll('.event');
+
+            events.forEach(function(event) {
+                var docName = event.getAttribute('data-doctor');
+                if (checkedDocs.includes(docName)) {
+                    event.style.display = 'block';
+                } else {
+                    event.style.display = 'none';
+                }
+            });
+        }
+
         function openAppointmentModal() {
             document.getElementById('appointment-modal-title').textContent = 'New appointment';
+
+            var now = new Date();
+            now.setMinutes(0);
+            now.setHours(now.getHours() + 1);
+
+            document.getElementById('modal-date').value = now.toISOString().split('T')[0];
+            document.getElementById('modal-time').value = now.toTimeString().slice(0, 5);
+
+            document.getElementById('appointment-modal').style.display = 'flex';
+        }
+
+        function openSlotModal(dateStr, timeStr) {
+            document.getElementById('appointment-modal-title').textContent = 'New appointment';
+            document.getElementById('modal-date').value = dateStr;
+            document.getElementById('modal-time').value = timeStr;
             document.getElementById('appointment-modal').style.display = 'flex';
         }
 
@@ -311,6 +399,11 @@
         function openRowMenu(el) {
             currentRow = el.closest('tr');
             var status = el.getAttribute('data-status');
+            var row = el.closest('tr');
+            var id = row.getAttribute('data-id');
+
+            document.getElementById('action-id').value = id;
+
             var checkinBtn = document.getElementById('row-menu-checkin');
             checkinBtn.style.display = (status === 'Confirmed' || status === 'Requested') ? 'block' : 'none';
 
@@ -322,23 +415,9 @@
             menu.style.left = (rect.right - 180 + window.scrollX) + 'px';
         }
 
-        function rowAction(action) {
-            var labels = { reschedule: 'Appointment rescheduled', checkin: 'Patient checked in', cancel: 'Appointment cancelled' };
-            document.getElementById('row-menu').style.display = 'none';
-
-            if (action === 'reschedule') {
-                openAppointmentModal();
-                document.getElementById('appointment-modal-title').textContent = 'Reschedule appointment';
-            } else {
-                showToast(labels[action]);
-            }
-        }
-
-        function showToast(message) {
-            var toast = document.getElementById('toast');
-            toast.textContent = message;
-            toast.style.display = 'block';
-            setTimeout(function () { toast.style.display = 'none'; }, 2500);
+        function submitAction(newStatus) {
+            document.getElementById('action-status').value = newStatus;
+            document.getElementById('action-form').submit();
         }
 
         document.addEventListener('click', function (e) {
@@ -349,12 +428,7 @@
         });
 
         document.addEventListener("DOMContentLoaded", function () {
-            const urlParams = new URLSearchParams(window.location.search);
-            if (urlParams.get('view') === 'calendar') {
-                document.getElementById('list-view').style.display = 'none';
-                document.getElementById('calendar-view').style.display = 'block';
-                document.getElementById('toggle-view-btn').innerHTML = 'List &#9662;';
-            }
+            filterCalendar();
         });
     </script>
 }

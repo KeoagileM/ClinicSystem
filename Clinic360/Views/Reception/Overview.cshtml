@@ -1,0 +1,160 @@
+﻿@model List<Clinic360.ViewModels.AppointmentViewModel>
+@{
+    ViewData["Title"] = "Front Desk Overview";
+    Layout = "_ReceptionistLayout";
+}
+
+<div id="reception-overview">
+    <div class="page-header">
+        <div>
+            <p class="nav-title" style="margin-bottom: 8px;">FRONT DESK</p>
+            <h1>Good morning, Thandi.</h1>
+            <p>Patients waiting, today's appointments, and quick actions.</p>
+        </div>
+        <div style="display: flex; gap: 12px;">
+            <a asp-controller="ReceptionPatients" asp-action="Index" class="btn-secondary" style="text-decoration: none;">Register patient</a>
+            <a asp-controller="ReceptionAppointments" asp-action="Index" class="btn-primary" style="text-decoration: none;">+ New appointment</a>
+        </div>
+    </div>
+
+    <!-- Dynamic Stats based on DB -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">📅</div>
+            <div class="stat-details">
+                <p>Appointments today</p>
+                <h2>@(Model?.Count ?? 0)</h2>
+                <span class="trend up">Total scheduled</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #fef3c7; color: #d97706;">⏱</div>
+            <div class="stat-details">
+                <p>Waiting now</p>
+                <h2>@(Model?.Count(a => a.Status == "CheckedIn") ?? 0)</h2>
+                <span class="trend warning">Avg wait 12 min</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">✓</div>
+            <div class="stat-details">
+                <p>Checked in</p>
+                <h2>@(Model?.Count(a => a.Status == "CheckedIn") ?? 0)</h2>
+                <span class="trend neutral">Awaiting doctor</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #f3e8ff; color: #9333ea;">📋</div>
+            <div class="stat-details">
+                <p>New patients</p>
+                <h2>2</h2>
+                <span class="trend neutral">To be registered</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <!-- Today's Check-ins Table -->
+        <div class="card">
+            <div class="card-header">
+                <h3>Today's check-ins</h3>
+                <a asp-controller="ReceptionAppointments" asp-action="Index" class="view-all">View all &rarr;</a>
+            </div>
+            <table class="data-table">
+                <thead>
+                    <tr><th>TIME</th><th>PATIENT</th><th>DOCTOR</th><th>STATUS</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @if (Model == null || !Model.Any())
+                    {
+                        <tr><td colspan="5" style="text-align:center; padding: 20px;">No appointments today.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var appt in Model.Take(4)) // Show only the top 4 for the dashboard
+                        {
+                            <tr>
+                                <td>@appt.StartTime.ToString("HH:mm")</td>
+                                <td>
+                                    <div class="patient-cell">
+                                        <span class="avatar-sm @appt.AvatarColorClass">@appt.AvatarInitials</span>
+                                        <div class="patient-info">
+                                            <span class="name">@appt.PatientName</span>
+                                            <span class="id">@appt.PatientNumber</span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>@appt.DoctorName</td>
+                                <td>
+                                    @if (appt.Status == "CheckedIn")
+                                    {
+                                        <span class="badge warning">⏱ Checked in</span>
+                                    }
+                                    else if (appt.Status == "InProgress")
+                                    {
+                                        <span class="badge info">~ In progress</span>
+                                    }
+                                    else if (appt.Status == "Completed")
+                                    {
+                                        <span class="badge success">✓ Completed</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge info">○ Confirmed</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (appt.Status == "Confirmed")
+                                    {
+                                        <form method="post" asp-controller="Appointments" asp-action="UpdateStatus">
+                                            <input type="hidden" name="id" value="@appt.AppointmentId" />
+                                            <input type="hidden" name="status" value="CheckedIn" />
+                                            <button type="submit" class="btn-primary" style="font-size:12px; padding:6px 12px;">Check in</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn-secondary" style="font-size:12px; padding:6px 12px;" disabled>@appt.Status</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Waiting Queue -->
+        <div class="card">
+            <div class="card-header">
+                <h3>Waiting queue</h3>
+                <span style="font-size: 13px; color: var(--text-muted);">@(Model?.Count(a => a.Status == "CheckedIn") ?? 0) patients</span>
+            </div>
+            <div class="queue-list">
+                @if (Model != null)
+                {
+                    var queueCounter = 1;
+                    foreach (var appt in Model.Where(a => a.Status == "CheckedIn"))
+                    {
+                        <div class="queue-item">
+                            <span class="queue-num">@queueCounter.ToString("D2")</span>
+                            <span class="avatar-sm @appt.AvatarColorClass">@appt.AvatarInitials</span>
+                            <div class="queue-info">
+                                <h4>@appt.PatientName</h4>
+                                <p>Checked in @appt.StartTime.ToString("HH:mm")</p>
+                            </div>
+                            <span class="queue-time">Waiting</span>
+                        </div>
+                        queueCounter++;
+                    }
+
+                    if (queueCounter == 1)
+                    {
+                        <p style="color: var(--text-muted); font-size: 13px;">No patients waiting.</p>
+                    }
+                }
+            </div>
+            <a asp-controller="ReceptionAppointments" asp-action="Index" class="btn-secondary btn-full" style="text-align:center; text-decoration:none;">Open full queue &rarr;</a>
+        </div>
+    </div>
+</div>

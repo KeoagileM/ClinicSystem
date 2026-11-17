@@ -1,0 +1,147 @@
+﻿@{
+    ViewData["Title"] = "Notifications";
+
+    Layout = "_ReceptionistLayout";
+}
+
+<div id="notifications-page">
+    <div class="page-header">
+        <div>
+            <p class="nav-title" style="margin-bottom: 8px;">INBOX</p>
+            <h1>Notifications</h1>
+            <p>Updates about your appointments and clinic activity.</p>
+        </div>
+        <button class="btn-secondary" onclick="markAllRead()">Mark all as read</button>
+    </div>
+
+    <div class="table-container">
+        <div class="table-header">
+            <span class="record-count"><span id="unread-count">4</span> unread</span>
+            <div class="table-actions">
+                <button class="btn-secondary">All</button>
+                <button class="btn-secondary">Unread</button>
+            </div>
+        </div>
+
+        <div class="notification-list" id="notification-list">
+
+            <!-- Unread Notification 1 -->
+            <div class="notification-item unread">
+                <div class="notification-icon" style="background:#e0f2fe; color:#0284c7;">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                </div>
+                <div class="notification-body">
+                    <div class="notification-title">
+                        <strong>Appointment confirmed</strong>
+                        <span class="badge info">Appointment</span>
+                    </div>
+                    <p>Your appointment with Dr. Maya Patel on 20 October at 09:15 has been confirmed.</p>
+                    <span class="notification-time">2 minutes ago</span>
+                </div>
+                <button class="btn-mark-read" title="Mark as read">✓</button>
+            </div>
+
+            <!-- Unread Notification 2 -->
+            <div class="notification-item unread">
+                <div class="notification-icon" style="background:#dcfce7; color:#16a34a;">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                </div>
+                <div class="notification-body">
+                    <div class="notification-title">
+                        <strong>Prescription ready</strong>
+                        <span class="badge success">Clinical</span>
+                    </div>
+                    <p>Your prescription from 18 October is ready to collect at reception.</p>
+                    <span class="notification-time">1 hour ago</span>
+                </div>
+                <button class="btn-mark-read" title="Mark as read">✓</button>
+            </div>
+
+            <!-- Unread Notification 3 -->
+            <div class="notification-item unread">
+                <div class="notification-icon" style="background:#fef3c7; color:#d97706;">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01M5 19h14a2 2 0 001.84-2.75L13.74 4a2 2 0 00-3.48 0L3.16 16.25A2 2 0 005 19z"></path></svg>
+                </div>
+                <div class="notification-body">
+                    <div class="notification-title">
+                        <strong>Appointment reminder</strong>
+                        <span class="badge warning">Reminder</span>
+                    </div>
+                    <p>You have an appointment tomorrow at 10:00 with Dr. Sipho Khumalo.</p>
+                    <span class="notification-time">3 hours ago</span>
+                </div>
+                <button class="btn-mark-read" title="Mark as read">✓</button>
+            </div>
+
+            <!-- Unread Notification 4 -->
+            <div class="notification-item unread">
+                <div class="notification-icon" style="background:#f3e8ff; color:#9333ea;">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                </div>
+                <div class="notification-body">
+                    <div class="notification-title">
+                        <strong>Consultation notes updated</strong>
+                        <span class="badge purple">Records</span>
+                    </div>
+                    <p>Dr. Maya Patel updated the notes for your 08 October consultation.</p>
+                    <span class="notification-time">Yesterday</span>
+                </div>
+                <button class="btn-mark-read" title="Mark as read">✓</button>
+            </div>
+
+            <!-- Read Notification -->
+            <div class="notification-item">
+                <div class="notification-icon" style="background:#e2e8f0; color:#475569;">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                </div>
+                <div class="notification-body">
+                    <div class="notification-title">
+                        <strong>Appointment completed</strong>
+                        <span class="badge success">Appointment</span>
+                    </div>
+                    <p>Your appointment on 8 October with Dr. Maya Patel was completed.</p>
+                    <span class="notification-time">2 days ago</span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Update the unread counter
+        function updateUnreadCount() {
+            var count = document.querySelectorAll('.notification-item.unread').length;
+            var countElement = document.getElementById('unread-count');
+
+            if (count === 0) {
+                countElement.parentElement.innerHTML = 'All caught up';
+            } else {
+                countElement.textContent = count;
+            }
+        }
+
+        // Add click event to individual "Mark as read" buttons
+        document.querySelectorAll('.btn-mark-read').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                // Remove the 'unread' class (which removes the blue background)
+                btn.closest('.notification-item').classList.remove('unread');
+                // Remove the button itself
+                btn.remove();
+                // Update the counter
+                updateUnreadCount();
+            });
+        });
+
+        // Add click event to the "Mark all as read" button
+        function markAllRead() {
+            document.querySelectorAll('.notification-item.unread').forEach(function (item) {
+                item.classList.remove('unread');
+                var btn = item.querySelector('.btn-mark-read');
+                if (btn) btn.remove();
+            });
+            updateUnreadCount();
+        }
+    </script>
+}

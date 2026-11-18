@@ -672,6 +672,155 @@ namespace Clinic360.Services
             return list;
         }
 
+        // --- PATIENT METHODS ---
+
+        public List<Clinic360.ViewModels.PatientViewModel> GetPatients(string searchString = null)
+        {
+            var list = new List<Clinic360.ViewModels.PatientViewModel>();
+            using var connection = new SqlConnection(_connectionString);
+            connection.Open();
+
+            // Base query
+            string sql = @"
+        SELECT p.PatientId, p.PatientNumber, p.PhoneNumber, p.DateOfBirth, u.Email 
+        FROM Patients p
+        INNER JOIN AspNetUsers u ON p.UserId = u.Id
+        WHERE 1=1";
+
+            // Add search filter dynamically
+            if (!string.IsNullOrWhiteSpace(searchString))
+            {
+                sql += @" AND (
+            u.Email LIKE @Search OR 
+            p.PatientNumber LIKE @Search OR 
+            p.PhoneNumber LIKE @Search
+        )";
+            }
+
+            sql += " ORDER BY p.PatientId DESC";
+
+            using var cmd = new SqlCommand(sql, connection);
+
+            if (!string.IsNullOrWhiteSpace(searchString))
+            {
+                cmd.Parameters.AddWithValue("@Search", $"%{searchString}%");
+            }
+
+            using var reader = cmd.ExecuteReader();
+
+            int counter = 0;
+            string[] avatarColors = { "av-blue", "av-green", "av-purple", "av-amber", "av-slate" };
+
+            while (reader.Read())
+            {
+                var email = reader["Email"].ToString()!;
+                var name = email.Split('@')[0];
+                var fullName = char.ToUpper(name[0]) + name.Substring(1);
+                var initials = fullName.Length >= 2 ? $"{fullName[0]}{fullName[1]}".ToUpper() : fullName.Substring(0, 1).ToUpper();
+
+                list.Add(new Clinic360.ViewModels.PatientViewModel
+                {
+                    PatientId = Convert.ToInt32(reader["PatientId"]),
+                    PatientNumber = reader["PatientNumber"].ToString()!,
+                    FullName = fullName,
+                    Email = email,
+                    PhoneNumber = reader["PhoneNumber"] != DBNull.Value ? reader["PhoneNumber"].ToString()! : "N/A",
+                    DateOfBirth = Convert.ToDateTime(reader["DateOfBirth"]).ToString("dd MMM yyyy"),
+                    AvatarInitials = initials,
+                    AvatarColorClass = avatarColors[counter % avatarColors.Length]
+                });
+                counter++;
+            }
+            return list;
+        }
+
+        public void RegisterPatient(string firstName, string lastName, string email, string phone, DateTime dob)
+        {
+            using var connection = new SqlConnection(_connectionString);
+            connection.Open();
+
+            // 1. Create the User account
+            var userId = Guid.NewGuid().ToString();
+            var salt = PasswordHelper.GenerateSalt();
+            var hash = PasswordHelper.HashPassword("patient123", salt); // Default password
+            var dummyHash = $"{hash}:{salt}";
+
+            var sqlUser = @"
+                INSERT INTO AspNetUsers (Id, Email, NormalizedEmail, UserName, NormalizedUserName, PasswordHash, SecurityStamp, IsActive)
+                VALUES (@Id, @Email, @NormEmail, @Email, @NormEmail, @Hash, @Stamp, 1)";
+
+            using var cmdUser = new SqlCommand(sqlUser, connection);
+            cmdUser.Parameters.AddWithValue("@Id", userId);
+            cmdUser.Parameters.AddWithValue("@Email", email);
+            cmdUser.Parameters.AddWithValue("@NormEmail", email.ToUpper());
+            cmdUser.Parameters.AddWithValue("@Hash", dummyHash);
+            cmdUser.Parameters.AddWithValue("@Stamp", Guid.NewGuid().ToString());
+            cmdUser.ExecuteNonQuery();
+
+            // 2. Add to Patient role
+            string roleId = Guid.NewGuid().ToString();
+            using var cmdRole = new SqlCommand(@"
+                IF NOT EXISTS (SELECT 1 FROM AspNetRoles WHERE Name = 'Patient')
+                BEGIN
+                    INSERT INTO AspNetRoles (Id, Name, NormalizedName) VALUES (@Id, 'Patient', 'PATIENT');
+                END
+                ELSE
+                BEGIN
+                    SELECT @Id = Id FROM AspNetRoles WHERE Name = 'Patient';
+                END
+                INSERT INTO AspNetUserRoles (UserId, RoleId) VALUES (@UserId, @Id);", connection);
+            cmdRole.Parameters.AddWithValue("@Id", roleId);
+            cmdRole.Parameters.AddWithValue("@UserId", userId);
+            cmdRole.ExecuteNonQuery();
+
+            // 3. Create the Patient profile
+            using var cmdPatient = new SqlCommand(@"
+                INSERT INTO Patients (UserId, PatientNumber, DateOfBirth, PhoneNumber) 
+                VALUES (@UserId, @PatientNumber, @DOB, @Phone)", connection);
+            cmdPatient.Parameters.AddWithValue("@UserId", userId);
+            cmdPatient.Parameters.AddWithValue("@PatientNumber", $"P-{new Random().Next(100000, 999999)}");
+            cmdPatient.Parameters.AddWithValue("@DOB", dob);
+            cmdPatient.Parameters.AddWithValue("@Phone", phone ?? "");
+            cmdPatient.ExecuteNonQuery();
+        }
+
+        public List<Clinic360.ViewModels.AppointmentViewModel> GetAppointmentsByPatientId(int patientId)
+        {
+            var list = new List<Clinic360.ViewModels.AppointmentViewModel>();
+            using var connection = new SqlConnection(_connectionString);
+            connection.Open();
+
+            string sql = @"
+                SELECT a.AppointmentId, a.StartTime, a.Status, d.DoctorId,
+                       ISNULL(du.Email, 'Unknown Doctor') AS DoctorEmail
+                FROM Appointments a
+                LEFT JOIN Doctors d ON a.DoctorId = d.DoctorId
+                LEFT JOIN AspNetUsers du ON d.UserId = du.Id
+                WHERE a.PatientId = @PatientId
+                ORDER BY a.StartTime DESC"; // Newest first
+
+            using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.AddWithValue("@PatientId", patientId);
+            using var reader = cmd.ExecuteReader();
+
+            while (reader.Read())
+            {
+                var dEmail = reader["DoctorEmail"].ToString()!;
+                var dName = dEmail.Split('@')[0].Replace("dr.", "");
+                dName = "Dr. " + char.ToUpper(dName[0]) + dName.Substring(1);
+                var doctorId = Convert.ToInt32(reader["DoctorId"]);
+
+                list.Add(new Clinic360.ViewModels.AppointmentViewModel
+                {
+                    AppointmentId = Convert.ToInt32(reader["AppointmentId"]),
+                    StartTime = (DateTimeOffset)reader["StartTime"],
+                    Status = reader["Status"].ToString()!,
+                    DoctorName = dName,
+                    ColorHex = GenerateDoctorColor(doctorId)
+                });
+            }
+            return list;
+        }
         private static string GenerateDoctorColor(int doctorId)
         {
             string[] palette = {

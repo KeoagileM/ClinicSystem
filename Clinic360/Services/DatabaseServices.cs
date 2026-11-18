@@ -84,6 +84,7 @@ namespace Clinic360.Services
             CreateTables();
             SeedInitialData();
             SeedDemoData();
+            SeedWelcomeNotifications();
         }
 
         private void CreateTables()
@@ -197,6 +198,40 @@ namespace Clinic360.Services
                         FOREIGN KEY (UserId) REFERENCES AspNetUsers(Id)
                     );
                 END");
+
+            string migrationScript = @"
+                -- Add SenderUserId
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Notifications') AND name = 'SenderUserId')
+                BEGIN
+                    ALTER TABLE Notifications ADD SenderUserId NVARCHAR(450) NULL;
+                END
+
+                -- Add ReceiverUserId
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Notifications') AND name = 'ReceiverUserId')
+                BEGIN
+                    ALTER TABLE Notifications ADD ReceiverUserId NVARCHAR(450) NULL;
+                END
+
+                -- Add Type
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Notifications') AND name = 'Type')
+                BEGIN
+                    ALTER TABLE Notifications ADD Type NVARCHAR(50) NOT NULL DEFAULT 'General';
+                END
+
+                -- Add ReadAt
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Notifications') AND name = 'ReadAt')
+                BEGIN
+                    ALTER TABLE Notifications ADD ReadAt DATETIMEOFFSET NULL;
+                END
+
+                -- Allow UserId to be NULL (Legacy Column)
+                IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Notifications') AND name = 'UserId' AND is_nullable = 0)
+                BEGIN
+                    ALTER TABLE Notifications ALTER COLUMN UserId NVARCHAR(450) NULL;
+                END
+            ";
+
+            ExecuteNonQuery(connection, migrationScript);
         }
 
         private void SeedInitialData()
@@ -219,6 +254,43 @@ namespace Clinic360.Services
                 command.Parameters.AddWithValue("@PasswordHash", $"{hashedPassword}:{salt}");
                 command.Parameters.AddWithValue("@SecurityStamp", Guid.NewGuid().ToString());
                 command.ExecuteNonQuery();
+            }
+
+            // Seed Receptionist
+            var receptionistExists = ExecuteScalar("SELECT COUNT(*) FROM AspNetUsers WHERE Email = 'receptionist@clinic360.co.za'");
+            if (Convert.ToInt32(receptionistExists) == 0)
+            {
+                var salt = PasswordHelper.GenerateSalt();
+                var hashedPassword = PasswordHelper.HashPassword("reception123", salt);
+                var userId = Guid.NewGuid().ToString();
+
+                using var connection = new SqlConnection(_connectionString);
+                connection.Open();
+
+                using var cmdUser = new SqlCommand(@"
+                    INSERT INTO AspNetUsers (Id, Email, NormalizedEmail, UserName, NormalizedUserName, PasswordHash, SecurityStamp, IsActive)
+                    VALUES (@Id, @Email, @NormEmail, @Email, @NormEmail, @PasswordHash, @SecurityStamp, 1)", connection);
+                cmdUser.Parameters.AddWithValue("@Id", userId);
+                cmdUser.Parameters.AddWithValue("@Email", "receptionist@clinic360.co.za");
+                cmdUser.Parameters.AddWithValue("@NormEmail", "RECEPTIONIST@CLINIC360.CO.ZA");
+                cmdUser.Parameters.AddWithValue("@PasswordHash", $"{hashedPassword}:{salt}");
+                cmdUser.Parameters.AddWithValue("@SecurityStamp", Guid.NewGuid().ToString());
+                cmdUser.ExecuteNonQuery();
+
+                string roleId = Guid.NewGuid().ToString();
+                using var cmdRole = new SqlCommand(@"
+                    IF NOT EXISTS (SELECT 1 FROM AspNetRoles WHERE Name = 'Receptionist')
+                    BEGIN
+                        INSERT INTO AspNetRoles (Id, Name, NormalizedName) VALUES (@Id, 'Receptionist', 'RECEPTIONIST');
+                    END
+                    ELSE
+                    BEGIN
+                        SELECT @Id = Id FROM AspNetRoles WHERE Name = 'Receptionist';
+                    END
+                    INSERT INTO AspNetUserRoles (UserId, RoleId) VALUES (@UserId, @Id);", connection);
+                cmdRole.Parameters.AddWithValue("@Id", roleId);
+                cmdRole.Parameters.AddWithValue("@UserId", userId);
+                cmdRole.ExecuteNonQuery();
             }
         }
 
@@ -297,6 +369,26 @@ namespace Clinic360.Services
                 cmdApp.Parameters.AddWithValue("@Status", status);
                 cmdApp.ExecuteNonQuery();
             }
+        }
+
+        private void SeedWelcomeNotifications()
+        {
+            using var connection = new SqlConnection(_connectionString);
+            connection.Open();
+
+            var receptionistId = ExecuteScalar("SELECT Id FROM AspNetUsers WHERE Email = 'tlhogimokgosi@gmail.com'")?.ToString();
+            if (string.IsNullOrEmpty(receptionistId)) return;
+
+            var count = ExecuteScalar($"SELECT COUNT(*) FROM Notifications WHERE ReceiverUserId = '{receptionistId}' OR UserId = '{receptionistId}'");
+            if (Convert.ToInt32(count) > 0) return;
+
+            string sql = @"
+                INSERT INTO Notifications (UserId, ReceiverUserId, Title, Message, Type, CreatedAt)
+                VALUES (@UserId, @UserId, 'Welcome to the Front Desk', 'Your notification system is now fully functional. You can compose messages to doctors from here.', 'General', SYSDATETIMEOFFSET())";
+
+            using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.AddWithValue("@UserId", receptionistId);
+            cmd.ExecuteNonQuery();
         }
 
         public bool RegisterUser(string email, string password, string role, string firstName, string lastName, string phone)
@@ -680,14 +772,12 @@ namespace Clinic360.Services
             using var connection = new SqlConnection(_connectionString);
             connection.Open();
 
-            // Base query
             string sql = @"
         SELECT p.PatientId, p.PatientNumber, p.PhoneNumber, p.DateOfBirth, u.Email 
         FROM Patients p
         INNER JOIN AspNetUsers u ON p.UserId = u.Id
         WHERE 1=1";
 
-            // Add search filter dynamically
             if (!string.IsNullOrWhiteSpace(searchString))
             {
                 sql += @" AND (
@@ -739,10 +829,9 @@ namespace Clinic360.Services
             using var connection = new SqlConnection(_connectionString);
             connection.Open();
 
-            // 1. Create the User account
             var userId = Guid.NewGuid().ToString();
             var salt = PasswordHelper.GenerateSalt();
-            var hash = PasswordHelper.HashPassword("patient123", salt); // Default password
+            var hash = PasswordHelper.HashPassword("patient123", salt);
             var dummyHash = $"{hash}:{salt}";
 
             var sqlUser = @"
@@ -757,7 +846,6 @@ namespace Clinic360.Services
             cmdUser.Parameters.AddWithValue("@Stamp", Guid.NewGuid().ToString());
             cmdUser.ExecuteNonQuery();
 
-            // 2. Add to Patient role
             string roleId = Guid.NewGuid().ToString();
             using var cmdRole = new SqlCommand(@"
                 IF NOT EXISTS (SELECT 1 FROM AspNetRoles WHERE Name = 'Patient')
@@ -773,7 +861,6 @@ namespace Clinic360.Services
             cmdRole.Parameters.AddWithValue("@UserId", userId);
             cmdRole.ExecuteNonQuery();
 
-            // 3. Create the Patient profile
             using var cmdPatient = new SqlCommand(@"
                 INSERT INTO Patients (UserId, PatientNumber, DateOfBirth, PhoneNumber) 
                 VALUES (@UserId, @PatientNumber, @DOB, @Phone)", connection);
@@ -797,7 +884,7 @@ namespace Clinic360.Services
                 LEFT JOIN Doctors d ON a.DoctorId = d.DoctorId
                 LEFT JOIN AspNetUsers du ON d.UserId = du.Id
                 WHERE a.PatientId = @PatientId
-                ORDER BY a.StartTime DESC"; // Newest first
+                ORDER BY a.StartTime DESC";
 
             using var cmd = new SqlCommand(sql, connection);
             cmd.Parameters.AddWithValue("@PatientId", patientId);
@@ -821,6 +908,119 @@ namespace Clinic360.Services
             }
             return list;
         }
+
+        // --- NOTIFICATION METHODS ---
+
+        public List<Clinic360.ViewModels.NotificationViewModel> GetNotifications(string userId)
+        {
+            var list = new List<Clinic360.ViewModels.NotificationViewModel>();
+            using var connection = new SqlConnection(_connectionString);
+            connection.Open();
+
+            string sql = @"
+                SELECT NotificationId, Title, Message, Type, CreatedAt, ReadAt 
+                FROM Notifications 
+                WHERE UserId = @UserId 
+                ORDER BY CreatedAt DESC";
+
+            using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.AddWithValue("@UserId", userId);
+            using var reader = cmd.ExecuteReader();
+
+            while (reader.Read())
+            {
+                list.Add(new Clinic360.ViewModels.NotificationViewModel
+                {
+                    NotificationId = Convert.ToInt32(reader["NotificationId"]),
+                    Title = reader["Title"].ToString()!,
+                    Message = reader["Message"].ToString()!,
+                    Type = reader["Type"].ToString()!,
+                    CreatedAt = (DateTimeOffset)reader["CreatedAt"],
+                    IsRead = reader["ReadAt"] != DBNull.Value
+                });
+            }
+            return list;
+        }
+
+        public void MarkNotificationAsRead(int notificationId)
+        {
+            using var connection = new SqlConnection(_connectionString);
+            connection.Open();
+            string sql = "UPDATE Notifications SET ReadAt = SYSDATETIMEOFFSET() WHERE NotificationId = @Id";
+            using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.AddWithValue("@Id", notificationId);
+            cmd.ExecuteNonQuery();
+        }
+
+        public void MarkAllNotificationsAsRead(string userId)
+        {
+            using var connection = new SqlConnection(_connectionString);
+            connection.Open();
+            string sql = "UPDATE Notifications SET ReadAt = SYSDATETIMEOFFSET() WHERE UserId = @UserId AND ReadAt IS NULL";
+            using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.AddWithValue("@UserId", userId);
+            cmd.ExecuteNonQuery();
+        }
+
+        public List<Clinic360.ViewModels.NotificationViewModel> GetNotificationsByEmail(string email)
+        {
+            var list = new List<Clinic360.ViewModels.NotificationViewModel>();
+            using var connection = new SqlConnection(_connectionString);
+            connection.Open();
+
+            // We use LTRIM(RTRIM()) to ignore accidental spaces in the database emails
+            // We also match EITHER ReceiverUserId or the legacy UserId
+            string sql = @"
+                SELECT n.NotificationId, n.Title, n.Message, n.Type, n.CreatedAt, n.ReadAt,
+                       su.Email AS SenderEmail
+                FROM Notifications n
+                LEFT JOIN AspNetUsers ru ON n.ReceiverUserId = ru.Id
+                LEFT JOIN AspNetUsers uu ON n.UserId = uu.Id
+                LEFT JOIN AspNetUsers su ON n.SenderUserId = su.Id
+                WHERE LTRIM(RTRIM(ru.Email)) = LTRIM(RTRIM(@Email)) 
+                   OR LTRIM(RTRIM(uu.Email)) = LTRIM(RTRIM(@Email))
+                ORDER BY n.CreatedAt DESC";
+
+            using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.AddWithValue("@Email", email);
+            using var reader = cmd.ExecuteReader();
+
+            while (reader.Read())
+            {
+                var senderEmail = reader["SenderEmail"] != DBNull.Value ? reader["SenderEmail"].ToString()! : "System";
+                var senderName = senderEmail.Contains("@") ? senderEmail.Split('@')[0].Replace("dr.", "") : "System";
+
+                list.Add(new Clinic360.ViewModels.NotificationViewModel
+                {
+                    NotificationId = Convert.ToInt32(reader["NotificationId"]),
+                    Title = reader["Title"].ToString()!,
+                    Message = reader["Message"].ToString()!,
+                    Type = reader["Type"].ToString()!,
+                    CreatedAt = (DateTimeOffset)reader["CreatedAt"],
+                    IsRead = reader["ReadAt"] != DBNull.Value,
+                    SenderName = char.ToUpper(senderName[0]) + senderName.Substring(1)
+                });
+            }
+            return list;
+        }
+
+
+        public void MarkAllNotificationsAsReadByEmail(string email)
+        {
+            using var connection = new SqlConnection(_connectionString);
+            connection.Open();
+
+            string sql = @"
+                UPDATE Notifications 
+                SET ReadAt = SYSDATETIMEOFFSET() 
+                WHERE ReceiverUserId = (SELECT Id FROM AspNetUsers WHERE Email = @Email) 
+                AND ReadAt IS NULL";
+
+            using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.AddWithValue("@Email", email);
+            cmd.ExecuteNonQuery();
+        }
+
         private static string GenerateDoctorColor(int doctorId)
         {
             string[] palette = {
@@ -831,6 +1031,97 @@ namespace Clinic360.Services
             int index = (doctorId - 1) % palette.Length;
             if (index < 0) index = Math.Abs(index);
             return palette[index];
+        }
+
+        public List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> GetDoctorsForNotification()
+        {
+            var list = new List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>();
+            using var connection = new SqlConnection(_connectionString);
+            connection.Open();
+
+            string sql = @"
+                SELECT d.UserId, u.Email 
+                FROM Doctors d 
+                INNER JOIN AspNetUsers u ON d.UserId = u.Id
+                ORDER BY u.Email";
+
+            using var cmd = new SqlCommand(sql, connection);
+            using var reader = cmd.ExecuteReader();
+
+            while (reader.Read())
+            {
+                var email = reader["Email"].ToString()!;
+                var name = email.Split('@')[0].Replace("dr.", "");
+
+                var formattedName = "Dr. " + char.ToUpper(name[0]) + name.Substring(1);
+
+                list.Add(new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem
+                {
+                    Value = reader["UserId"].ToString(),
+                    Text = formattedName
+                });
+            }
+            return list;
+        }
+
+        public List<Clinic360.ViewModels.NotificationViewModel> GetSentNotifications(string senderEmail)
+        {
+            var list = new List<Clinic360.ViewModels.NotificationViewModel>();
+            using var connection = new SqlConnection(_connectionString);
+            connection.Open();
+
+            string sql = @"
+                SELECT n.NotificationId, n.Title, n.Message, n.Type, n.CreatedAt, n.ReadAt,
+                       su.Email AS SenderEmail, ru.Email AS ReceiverEmail
+                FROM Notifications n
+                INNER JOIN AspNetUsers su ON n.SenderUserId = su.Id
+                INNER JOIN AspNetUsers ru ON n.ReceiverUserId = ru.Id
+                WHERE su.Email = @SenderEmail
+                ORDER BY n.CreatedAt DESC";
+
+            using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.AddWithValue("@SenderEmail", senderEmail);
+            using var reader = cmd.ExecuteReader();
+
+            while (reader.Read())
+            {
+                var rEmail = reader["ReceiverEmail"].ToString()!;
+                var rName = rEmail.Split('@')[0].Replace("dr.", "");
+
+                list.Add(new Clinic360.ViewModels.NotificationViewModel
+                {
+                    NotificationId = Convert.ToInt32(reader["NotificationId"]),
+                    Title = reader["Title"].ToString()!,
+                    Message = reader["Message"].ToString()!,
+                    Type = reader["Type"].ToString()!,
+                    CreatedAt = (DateTimeOffset)reader["CreatedAt"],
+                    IsRead = reader["ReadAt"] != DBNull.Value,
+                    ReceiverName = "Dr. " + char.ToUpper(rName[0]) + rName.Substring(1)
+                });
+            }
+            return list;
+        }
+
+        public void SendNotification(string senderEmail, string receiverUserId, string title, string message, string type)
+        {
+            using var connection = new SqlConnection(_connectionString);
+            connection.Open();
+
+            var senderId = ExecuteScalar($"SELECT Id FROM AspNetUsers WHERE Email = '{senderEmail}'")?.ToString();
+            if (string.IsNullOrEmpty(senderId)) return;
+
+            string sql = @"
+                INSERT INTO Notifications (UserId, SenderUserId, ReceiverUserId, Title, Message, Type, CreatedAt)
+                VALUES (@UserId, @Sender, @Receiver, @Title, @Message, @Type, SYSDATETIMEOFFSET())";
+
+            using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.AddWithValue("@UserId", receiverUserId);
+            cmd.Parameters.AddWithValue("@Sender", senderId);
+            cmd.Parameters.AddWithValue("@Receiver", receiverUserId);
+            cmd.Parameters.AddWithValue("@Title", title);
+            cmd.Parameters.AddWithValue("@Message", message);
+            cmd.Parameters.AddWithValue("@Type", type);
+            cmd.ExecuteNonQuery();
         }
 
         private void ExecuteNonQuery(SqlConnection connection, string sql)

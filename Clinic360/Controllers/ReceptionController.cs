@@ -16,12 +16,10 @@ namespace Clinic360.Controllers
 
         public IActionResult Overview()
         {
-            // Fetch all appointments from the database
-            var appointments = _dbService.GetAppointments();
+            // Get today's appointments using the method we created earlier
+            var todayAppointments = _dbService.GetAppointmentsByDate(DateTime.Today);
 
-            // Pass them to the view
-            return View(appointments);
-
+            return View(todayAppointments);
         }
     }
 }

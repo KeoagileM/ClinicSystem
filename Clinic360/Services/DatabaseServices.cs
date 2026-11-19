@@ -1124,6 +1124,17 @@ namespace Clinic360.Services
             cmd.ExecuteNonQuery();
         }
 
+
+        public string GetUserDisplayName(string email)
+        {
+            // If the email is "receptionist@clinic360.co.za", return "Receptionist"
+            if (string.IsNullOrEmpty(email)) return "User";
+
+            var namePart = email.Split('@')[0];
+
+            // Capitalize the first letter
+            return char.ToUpper(namePart[0]) + namePart.Substring(1);
+        }
         private void ExecuteNonQuery(SqlConnection connection, string sql)
         {
             using var command = new SqlCommand(sql, connection);

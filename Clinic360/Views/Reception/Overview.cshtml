@@ -16,7 +16,8 @@
     <div class="page-header">
         <div>
             <p class="nav-title" style="margin-bottom: 8px;">FRONT DESK</p>
-            <h1>Good morning, Thandi.</h1>
+            <!-- Use ViewBag.UserName instead of hardcoded name -->
+            <h1>Good morning, @ViewBag.UserName.</h1>
             <p>Patients waiting, today's appointments, and quick actions.</p>
         </div>
         <div style="display: flex; gap: 12px;">
@@ -40,7 +41,7 @@
             <div class="stat-details">
                 <p>Waiting now</p>
                 <h2>@waitingCount</h2>
-                <span class="trend warning">Avg wait 12 min</span>
+                <span class="trend warning">They need attention</span>
             </div>
         </div>
         <div class="stat-card">
@@ -55,7 +56,7 @@
             <div class="stat-icon" style="background: #f3e8ff; color: #9333ea;">📋</div>
             <div class="stat-details">
                 <p>New patients</p>
-                <h2>2</h2>
+                <h2>...</h2>
                 <span class="trend neutral">To be registered</span>
             </div>
         </div>

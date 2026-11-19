@@ -1,6 +1,7 @@
 ﻿using Clinic360.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Clinic360.Controllers
 {
@@ -16,7 +17,13 @@ namespace Clinic360.Controllers
 
         public IActionResult Overview()
         {
-            // Get today's appointments using the method we created earlier
+            // 1. Get the logged-in user's email
+            var email = User.FindFirstValue(ClaimTypes.Email) ?? "";
+
+            // 2. Fetch the display name
+            ViewBag.UserName = _dbService.GetUserDisplayName(email);
+
+            // 3. Get today's appointments
             var todayAppointments = _dbService.GetAppointmentsByDate(DateTime.Today);
 
             return View(todayAppointments);

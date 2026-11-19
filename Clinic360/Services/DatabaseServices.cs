@@ -1124,7 +1124,120 @@ namespace Clinic360.Services
             cmd.ExecuteNonQuery();
         }
 
+        public List<Clinic360.ViewModels.AppointmentViewModel> GetAppointmentsByDoctorEmail(string doctorEmail, DateTime date)
+        {
+            var list = new List<Clinic360.ViewModels.AppointmentViewModel>();
+            using var connection = new SqlConnection(_connectionString);
+            connection.Open();
 
+            string sql = @"
+                SELECT a.AppointmentId, a.StartTime, a.Status, d.DoctorId,
+                       ISNULL(pu.Email, 'Unknown Patient') AS PatientEmail, 
+                       ISNULL(du.Email, 'Unknown Doctor') AS DoctorEmail
+                FROM Appointments a
+                LEFT JOIN Patients p ON a.PatientId = p.PatientId
+                LEFT JOIN AspNetUsers pu ON p.UserId = pu.Id
+                LEFT JOIN Doctors d ON a.DoctorId = d.DoctorId
+                LEFT JOIN AspNetUsers du ON d.UserId = du.Id
+                WHERE du.Email = @Email AND CAST(a.StartTime AS DATE) = CAST(@Date AS DATE)
+                ORDER BY a.StartTime";
+
+            using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.AddWithValue("@Email", doctorEmail);
+            cmd.Parameters.AddWithValue("@Date", date);
+            using var reader = cmd.ExecuteReader();
+
+            int counter = 0;
+            string[] avatarColors = { "av-blue", "av-green", "av-purple", "av-amber", "av-slate" };
+
+            while (reader.Read())
+            {
+                var pEmail = reader["PatientEmail"].ToString()!;
+                var dEmail = reader["DoctorEmail"].ToString()!;
+                var doctorId = Convert.ToInt32(reader["DoctorId"]);
+
+                var pName = pEmail.Split('@')[0];
+                pName = char.ToUpper(pName[0]) + pName.Substring(1);
+
+                var dName = dEmail.Split('@')[0].Replace("dr.", "");
+                dName = "Dr. " + char.ToUpper(dName[0]) + dName.Substring(1);
+                var initials = pName.Length >= 2 ? $"{pName[0]}{pName[1]}".ToUpper() : pName.Substring(0, 1).ToUpper();
+
+                list.Add(new Clinic360.ViewModels.AppointmentViewModel
+                {
+                    AppointmentId = Convert.ToInt32(reader["AppointmentId"]),
+                    PatientName = pName,
+                    PatientNumber = $"#P-{100000 + Convert.ToInt32(reader["AppointmentId"])}",
+                    DoctorName = dName,
+                    StartTime = (DateTimeOffset)reader["StartTime"],
+                    Status = reader["Status"].ToString()!,
+                    AvatarInitials = initials,
+                    AvatarColorClass = avatarColors[counter % avatarColors.Length],
+                    ColorHex = GenerateDoctorColor(doctorId)
+                });
+                counter++;
+            }
+            return list;
+        }
+
+        public List<Clinic360.ViewModels.AppointmentViewModel> GetAppointmentsForWeekByDoctorEmail(string doctorEmail, DateTime startDate, DateTime endDate)
+        {
+            var list = new List<Clinic360.ViewModels.AppointmentViewModel>();
+            using var connection = new SqlConnection(_connectionString);
+            connection.Open();
+
+            string sql = @"
+                SELECT a.AppointmentId, a.StartTime, a.Status, d.DoctorId,
+                       ISNULL(pu.Email, 'Unknown Patient') AS PatientEmail, 
+                       ISNULL(du.Email, 'Unknown Doctor') AS DoctorEmail
+                FROM Appointments a
+                LEFT JOIN Patients p ON a.PatientId = p.PatientId
+                LEFT JOIN AspNetUsers pu ON p.UserId = pu.Id
+                LEFT JOIN Doctors d ON a.DoctorId = d.DoctorId
+                LEFT JOIN AspNetUsers du ON d.UserId = du.Id
+                WHERE du.Email = @Email 
+                  AND CAST(a.StartTime AS DATE) >= CAST(@Start AS DATE) 
+                  AND CAST(a.StartTime AS DATE) < CAST(@End AS DATE)
+                ORDER BY a.StartTime";
+
+            using var cmd = new SqlCommand(sql, connection);
+            cmd.Parameters.AddWithValue("@Email", doctorEmail);
+            cmd.Parameters.AddWithValue("@Start", startDate);
+            cmd.Parameters.AddWithValue("@End", endDate);
+            using var reader = cmd.ExecuteReader();
+
+            int counter = 0;
+            string[] avatarColors = { "av-blue", "av-green", "av-purple", "av-amber", "av-slate" };
+
+            while (reader.Read())
+            {
+                var pEmail = reader["PatientEmail"].ToString()!;
+                var dEmail = reader["DoctorEmail"].ToString()!;
+                var doctorId = Convert.ToInt32(reader["DoctorId"]);
+
+                var pName = pEmail.Split('@')[0];
+                pName = char.ToUpper(pName[0]) + pName.Substring(1);
+
+                var dName = dEmail.Split('@')[0].Replace("dr.", "");
+                dName = "Dr. " + char.ToUpper(dName[0]) + dName.Substring(1);
+                var initials = pName.Length >= 2 ? $"{pName[0]}{pName[1]}".ToUpper() : pName.Substring(0, 1).ToUpper();
+
+                list.Add(new Clinic360.ViewModels.AppointmentViewModel
+                {
+                    AppointmentId = Convert.ToInt32(reader["AppointmentId"]),
+                    PatientName = pName,
+                    PatientNumber = $"#P-{100000 + Convert.ToInt32(reader["AppointmentId"])}",
+                    DoctorName = dName,
+                    StartTime = (DateTimeOffset)reader["StartTime"],
+                    Status = reader["Status"].ToString()!,
+                    AvatarInitials = initials,
+                    AvatarColorClass = avatarColors[counter % avatarColors.Length],
+                    ColorHex = GenerateDoctorColor(doctorId)
+                });
+                counter++;
+            }
+            return list;
+        }
         public string GetUserDisplayName(string email)
         {
             // If the email is "receptionist@clinic360.co.za", return "Receptionist"

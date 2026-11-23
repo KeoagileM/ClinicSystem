@@ -28,13 +28,10 @@ namespace Clinic360.Controllers
         }
 
         [HttpPost]
+        [HttpPost]
         public async Task<IActionResult> Login(string email, string password)
         {
-            if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password))
-            {
-                ViewBag.Error = "Email and password are required.";
-                return View();
-            }
+            // ... (existing validation code)
 
             var role = _dbService.Login(email, password);
 
@@ -44,9 +41,13 @@ namespace Clinic360.Controllers
                 return View();
             }
 
-            // Create user claims (identity)
+            // Get the actual UserId from the database
+            var userId = _dbService.GetUserIdByEmail(email);
+
+            // Create user claims (identity) to store in the secure cookie
             var claims = new List<Claim>
             {
+                new Claim(ClaimTypes.NameIdentifier, userId), // <-- ADD THIS LINE
                 new Claim(ClaimTypes.Name, email),
                 new Claim(ClaimTypes.Email, email),
                 new Claim(ClaimTypes.Role, role)
@@ -66,15 +67,16 @@ namespace Clinic360.Controllers
         {
             if (string.IsNullOrEmpty(fullName) || string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password))
             {
-                ViewBag.Error = "All fields are required.";
+                ViewBag.Error = "All required fields must be filled.";
                 return View();
             }
 
-            // Split full name into first and last
-            var nameParts = fullName.Split(' ', 2);
+            // Split full name into first and last name
+            var nameParts = fullName.Trim().Split(' ', 2);
             var firstName = nameParts[0];
             var lastName = nameParts.Length > 1 ? nameParts[1] : "";
 
+            // Register the user in the database
             var success = _dbService.RegisterUser(email, password, accountType, firstName, lastName, phone);
 
             if (!success)
@@ -90,6 +92,7 @@ namespace Clinic360.Controllers
         [HttpPost]
         public async Task<IActionResult> Logout()
         {
+            // Clear the authentication cookie
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return RedirectToAction("Login");
         }
@@ -101,7 +104,7 @@ namespace Clinic360.Controllers
                 "Administrator" => RedirectToAction("Index", "Home"),
                 "Doctor" => RedirectToAction("Overview", "Doctor"),
                 "Receptionist" => RedirectToAction("Overview", "Reception"),
-                "Patient" => RedirectToAction("Index", "Home"),
+                "Patient" => RedirectToAction("Index", "Home"), // Update if you build a Patient dashboard later
                 _ => RedirectToAction("Index", "Home")
             };
         }

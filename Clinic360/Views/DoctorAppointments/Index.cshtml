@@ -25,7 +25,6 @@
             <h1>Appointments</h1>
             <p>Your assigned patients for today.</p>
         </div>
-        <!-- Removed the "+ New appointment" button -->
     </div>
 
     <div class="page-controls">
@@ -35,7 +34,10 @@
             <a href="@Url.Action("Index", new { date = nextDate })" class="btn-secondary" style="text-decoration:none; padding: 10px 16px;">&rsaquo;</a>
         </div>
         <div style="display: flex; gap: 12px; margin-left: auto;">
-            <button class="btn-secondary" id="toggle-view-btn" onclick="toggleView()">Week &#9662;</button>
+            <button class="btn-secondary" id="toggle-view-btn" onclick="toggleView()">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                View schedule
+            </button>
         </div>
     </div>
 
@@ -206,7 +208,7 @@
                 listView.style.display = 'block';
                 calendarView.style.display = 'none';
                 dateNav.style.display = 'flex';
-                btn.innerHTML = 'Week &#9662;';
+                btn.innerHTML = '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>View schedule';
             } else {
                 listView.style.display = 'none';
                 calendarView.style.display = 'block';

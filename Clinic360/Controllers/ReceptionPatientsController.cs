@@ -29,11 +29,11 @@ namespace Clinic360.Controllers
         }
 
         [HttpPost]
-        public IActionResult Register(string firstName, string lastName, string email, string phone, DateTime dob)
+        public IActionResult Register(string firstName, string lastName, string email, string phone, DateTime dob, string allergies)
         {
             if (!string.IsNullOrEmpty(email))
             {
-                _dbService.RegisterPatient(firstName, lastName, email, phone, dob);
+                _dbService.RegisterPatient(firstName, lastName, email, phone, dob, allergies);
             }
             return RedirectToAction("Index");
         }

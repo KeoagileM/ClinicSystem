@@ -1,6 +1,7 @@
 ﻿using Clinic360.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Clinic360.Controllers
 {
@@ -45,7 +46,13 @@ namespace Clinic360.Controllers
             {
                 var startTime = DateTime.Parse($"{date:yyyy-MM-dd} {time}");
                 _dbService.CreateAppointment(patientId, doctorId, startTime, reason);
+
+                // Get the logged in user (we use NameIdentifier, but if it's missing, we pass empty)
+                var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+
+                _dbService.LogAudit(userId, "Created Appointment", "Appointment", "New");
             }
+
             return RedirectToAction("Index", new { date = date.ToString("yyyy-MM-dd") });
         }
 

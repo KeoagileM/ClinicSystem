@@ -1,0 +1,30 @@
+﻿@model List<Clinic360.ViewModels.ConsultationHistoryViewModel>
+
+<h3>Previous consultations</h3>
+<p>@(Model?.Count ?? 0) records available</p>
+
+@if (Model == null || !Model.Any())
+{
+    <p style="color: var(--text-muted); font-size: 13px;">No previous consultations found for this patient.</p>
+}
+else
+{
+    foreach (var record in Model)
+    {
+        <div class="history-item">
+            <div class="history-header">
+                <h4>@record.Date.ToString("dd MMM yyyy")</h4>
+                <span class="badge-completed">Completed</span>
+            </div>
+            <p>@record.Diagnosis</p>
+
+            @if (!string.IsNullOrEmpty(record.MedicationName))
+            {
+                <div class="history-details">
+                    <div><strong>Doctor</strong>@record.DoctorName</div>
+                    <div><strong>Prescription</strong>@record.MedicationName (@record.Quantity) - @record.DosageInstructions</div>
+                </div>
+            }
+        </div>
+    }
+}

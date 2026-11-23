@@ -1,6 +1,9 @@
-﻿@{
+﻿@model List<Clinic360.ViewModels.PatientViewModel>
+@{
     ViewData["Title"] = "Patient Consultations";
     Layout = "_DoctorLayout";
+
+    var selectedPatient = Model?.FirstOrDefault();
 }
 
 <div id="clinical-records-page">
@@ -11,66 +14,138 @@
             <p>Review authorized history and document today's consultation.</p>
         </div>
         <div class="authorized-badge">
-            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>Authorized access
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+            Authorized access
         </div>
     </div>
 
     <div class="consultation-layout">
+        <!-- LEFT COLUMN: Waiting Patients -->
         <div class="my-patients-card">
-            <h3>My patients today</h3><p>4 assigned</p>
+            <h3>My patients today</h3>
+            <p>@(Model?.Count ?? 0) checked in</p>
             <div class="patient-list">
-                <div class="patient-list-item active"><span class="avatar-sm av-blue">AT</span><div class="info"><h4>Ava Thompson</h4><p>#P-083028</p></div><div class="arrow">&rsaquo;</div></div>
-                <div class="patient-list-item"><span class="avatar-sm av-green">MR</span><div class="info"><h4>Marcus Reed</h4><p>#P-091528</p></div><div class="arrow">&rsaquo;</div></div>
-                <div class="patient-list-item"><span class="avatar-sm av-amber">LM</span><div class="info"><h4>Leo Martins</h4><p>#P-113028</p></div><div class="arrow">&rsaquo;</div></div>
-                <div class="patient-list-item"><span class="avatar-sm av-slate">EB</span><div class="info"><h4>Ethan Brown</h4><p>#P-153028</p></div><div class="arrow">&rsaquo;</div></div>
+                @if (Model != null && Model.Any())
+                {
+                    foreach (var p in Model)
+                    {
+                        var isActive = (selectedPatient != null && selectedPatient.PatientId == p.PatientId);
+                        <!-- Added AppointmentId to the onclick function -->
+                        <div class="patient-list-item @(isActive ? "active" : "")"
+                             style="cursor:pointer;"
+                             onclick="selectPatient(this, '@p.FullName', '@p.PatientNumber', '@p.DateOfBirth', '@p.PhoneNumber', '@p.Allergies', '@p.AvatarInitials', @p.PatientId, @p.AppointmentId)">
+                            <span class="avatar-sm av-blue">@p.AvatarInitials</span>
+                            <div class="info">
+                                <h4>@p.FullName</h4>
+                                <p>@p.PatientNumber</p>
+                            </div>
+                            <div class="arrow">&rsaquo;</div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p style="color: var(--text-muted); font-size: 13px;">No patients checked in yet.</p>
+                }
             </div>
         </div>
 
+        <!-- MIDDLE COLUMN: Active Consultation -->
         <div class="active-consultation-card">
-            <div class="active-patient-header">
-                <div class="avatar-lg">AT</div>
-                <div class="details"><h2>Ava Thompson</h2><p>#P-083028 • 34 years • O+</p></div>
-                <button class="btn-secondary">View full profile</button>
-            </div>
-            <div class="patient-demographics">
-                <div class="demographic-item"><label>Date of birth</label><span>14 May 1992</span></div>
-                <div class="demographic-item"><label>Phone</label><span>+27 82 555 0142</span></div>
-                <div class="demographic-item"><label>Allergies</label><span class="warning">Penicillin</span></div>
-                <div class="demographic-item"><label>Relevant history</label><span>Asthma • Seasonal allergies</span></div>
-            </div>
-            <div class="consultation-form">
-                <div class="form-header">
-                    <div><h3>New consultation</h3><p>Appointment today at 09:15 • General consultation</p></div>
-                    <span class="badge-in-progress">In progress</span>
+            @if (selectedPatient != null)
+            {
+                <form method="post" asp-action="SaveConsultation">
+                    <!-- HIDDEN FIELD: This is what tells the controller which appointment to update -->
+                    <input type="hidden" name="appointmentId" id="hidden-appointment-id" value="@selectedPatient.AppointmentId" />
+
+                    <div class="active-patient-header">
+                        <div class="avatar-lg" id="active-avatar" style="background: #e0f2fe; color: #0284c7; display:flex; justify-content:center; align-items:center; font-size:20px; font-weight:700; border-radius:12px; width:56px; height:56px;">
+                            @selectedPatient.AvatarInitials
+                        </div>
+                        <div class="details">
+                            <h2 id="active-name">@selectedPatient.FullName</h2>
+                            <p id="active-info">@selectedPatient.PatientNumber</p>
+                        </div>
+                    </div>
+
+                    <div class="patient-demographics">
+                        <div class="demographic-item"><label>Date of birth</label><span id="active-dob">@selectedPatient.DateOfBirth</span></div>
+                        <div class="demographic-item"><label>Phone</label><span id="active-phone">@selectedPatient.PhoneNumber</span></div>
+                        <div class="demographic-item"><label>Allergies</label><span id="active-allergies" class="warning">@selectedPatient.Allergies</span></div>
+                        <div class="demographic-item"><label>Relevant history</label><span>None</span></div>
+                    </div>
+
+                    <div class="consultation-form">
+                        <div class="form-header">
+                            <div>
+                                <h3>New consultation</h3>
+                                <p>Document findings and prescribe medication.</p>
+                            </div>
+                            <span class="badge-in-progress">In progress</span>
+                        </div>
+
+                        <div class="form-group-custom">
+                            <label>Diagnosis</label>
+                            <input type="text" name="diagnosis" required placeholder="Enter diagnosis or clinical impression">
+                        </div>
+
+                        <div class="form-group-custom">
+                            <label>Prescription items</label>
+                            <input type="text" name="medication" placeholder="Medication name (e.g. Amoxicillin)" style="margin-bottom:8px;">
+                            <input type="text" name="dosage" placeholder="Dosage instructions (e.g. 500mg 3x daily for 7 days)" style="margin-bottom:8px;">
+                            <input type="number" name="quantity" value="1" min="1" placeholder="Quantity">
+                        </div>
+                    </div>
+
+                    <div class="form-footer">
+                        <button type="submit" class="btn-complete">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                            Complete consultation
+                        </button>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <div style="text-align: center; padding: 48px; color: var(--text-muted);">
+                    <h3>No patient selected</h3>
+                    <p>Select a patient from the left to start a consultation.</p>
                 </div>
-                <div class="form-group-custom"><label>Symptoms and presenting complaint</label><textarea rows="3" placeholder="Record the patient's symptoms and reason for visit..."></textarea></div>
-                <div class="form-group-custom"><label>Clinical notes</label><textarea rows="4" placeholder="Document observations, examination findings, and care provided..."></textarea></div>
-                <div class="form-group-custom"><label>Diagnosis</label><input type="text" placeholder="Enter diagnosis or clinical impression"></div>
-                <div class="form-group-custom"><label>Prescription items</label><textarea rows="3" placeholder="Medication, strength, dosage, frequency, duration..."></textarea></div>
-            </div>
-            <div class="form-footer">
-                <button class="btn-secondary">Save draft</button>
-                <button class="btn-complete">
-                    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>Complete consultation
-                </button>
-            </div>
+            }
         </div>
 
-        <div class="previous-consultations">
-            <h3>Previous consultations</h3><p>2 records available</p>
-            <div class="history-item">
-                <div class="history-header"><h4>08 Oct 2026</h4><span class="badge-completed">Completed</span></div>
-                <p>Mild asthma exacerbation</p>
-                <div class="history-details">
-                    <div><strong>Symptoms</strong>Shortness of breath, wheezing</div>
-                    <div><strong>Clinical notes</strong>Symptoms improved. Continue inhaler as directed.</div>
-                    <div><strong>Prescription</strong>Salbutamol inhaler - 2 puffs when needed</div>
-                </div>
-            </div>
-            <div class="history-item">
-                <div class="history-header"><h4>16 Jul 2026</h4><span class="badge-completed">Completed</span></div>
-                <p>Seasonal allergic rhinitis</p>
-            </div>
+        <!-- RIGHT COLUMN: Previous Consultations -->
+        <div class="previous-consultations" id="history-panel">
+            @await Html.PartialAsync("_PatientConsultationsPartial", ViewBag.History as List<Clinic360.ViewModels.ConsultationHistoryViewModel>)
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        function selectPatient(el, name, pNumber, dob, phone, allergies, initials, patientId, appointmentId) {
+            // Update the UI elements
+            document.getElementById('active-name').innerText = name;
+            document.getElementById('active-info').innerText = pNumber;
+            document.getElementById('active-dob').innerText = dob;
+            document.getElementById('active-phone').innerText = phone;
+            document.getElementById('active-allergies').innerText = allergies;
+            document.getElementById('active-avatar').innerText = initials;
+
+            // Update the hidden form field so it saves to the correct appointment
+            document.getElementById('hidden-appointment-id').value = appointmentId;
+
+            document.querySelectorAll('.patient-list-item').forEach(item => item.classList.remove('active'));
+            el.classList.add('active');
+
+            // Fetch the new history dynamically
+            document.getElementById('history-panel').innerHTML = '<div style="padding:20px; text-align:center; color: var(--text-muted);">Loading history...</div>';
+
+            fetch(`/ClinicalRecords/GetPatientHistory?patientId=${patientId}`)
+                .then(response => response.text())
+                .then(html => {
+                    document.getElementById('history-panel').innerHTML = html;
+                });
+        }
+    </script>
+}

@@ -515,7 +515,18 @@ body {
         margin-bottom: 24px;
     }
 
-    #overview-page .stat-card,
+    #overview-page .stat-card{
+        background: white;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 32px; /* Increased from 24px */
+        display: flex;
+        align-items: flex-start; /* Aligns to top */
+        gap: 20px; /* Increased gap */
+        position: relative;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    
+    }
     #reception-overview .stat-card {
         background: white;
         border: 1px solid var(--border);
@@ -526,7 +537,17 @@ body {
         position: relative;
     }
 
-    #overview-page .stat-icon,
+    #overview-page .stat-icon {
+        width: 56px; /* Slightly larger icon container */
+        height: 56px;
+        border-radius: var(--radius-md);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        flex-shrink: 0;
+    }
+
     #reception-overview .stat-icon {
         width: 48px;
         height: 48px;
@@ -537,22 +558,41 @@ body {
         font-size: 20px;
         flex-shrink: 0;
     }
+    #overview-page .stat-details {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
 
-    #overview-page .stat-details p,
+        #overview-page .stat-details p {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
     #reception-overview .stat-details p {
         font-size: 13px;
         color: var(--text-muted);
         margin-bottom: 4px;
     }
 
-    #overview-page .stat-details h2,
+    #overview-page .stat-details h2 {
+        font-size: 32px;
+        color: #0f172a;
+        margin-bottom: 8px;
+        line-height: 1;
+    }
     #reception-overview .stat-details h2 {
         font-size: 28px;
         color: #0f172a;
         margin-bottom: 8px;
     }
 
-    #overview-page .trend,
+    #overview-page .trend {
+        font-size: 13px;
+        font-weight: 500;
+        margin-top: auto;
+    }
     #reception-overview .trend {
         font-size: 12px;
         font-weight: 500;

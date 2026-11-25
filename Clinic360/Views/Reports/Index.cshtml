@@ -1,4 +1,5 @@
-﻿@{
+﻿@model Clinic360.ViewModels.ReportsViewModel
+@{
     ViewData["Title"] = "Reports";
     Layout = "_Layout";
 }
@@ -13,56 +14,138 @@
         <button class="btn-secondary">Export report</button>
     </div>
 
+    <!-- DYNAMIC BANNER -->
     <div class="period-banner">
-        <div><p>Reporting period</p><h4>01–20 October 2026</h4></div>
-        <button>Change dates</button>
+        <div>
+            <p>Reporting period</p>
+            <h4>@Model.StartDate.ToString("dd MMM") – @Model.EndDate.ToString("dd MMM yyyy")</h4>
+        </div>
+        <button type="button" onclick="openDateModal()">Change dates</button>
     </div>
 
     <div class="charts-grid">
         <div class="chart-card">
             <div class="chart-header">
-                <div><h3>Appointment volume</h3><p>Daily activity over the past 7 days</p></div>
-                <span class="badge-green">+12.4%</span>
+                <div>
+                    <h3>Appointment volume</h3>
+                    <p>Daily activity over the selected period</p>
+                </div>
             </div>
-            <div style="position: relative; height: 250px; width: 100%;"><canvas id="volumeChart"></canvas></div>
+            <div style="position: relative; height: 250px; width: 100%;">
+                <canvas id="volumeChart"></canvas>
+            </div>
         </div>
+
         <div class="chart-card">
-            <div class="chart-header"><div><h3>Appointment outcomes</h3><p>Current reporting period</p></div></div>
+            <div class="chart-header">
+                <div>
+                    <h3>Appointment outcomes</h3>
+                    <p>Selected reporting period</p>
+                </div>
+            </div>
             <div style="position: relative; height: 180px; width: 100%; display: flex; justify-content: center;">
                 <canvas id="outcomesChart"></canvas>
                 <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;">
-                    <h2 style="font-size: 24px; color: #0f172a;">428</h2><p style="font-size: 11px; color: var(--text-muted);">Total</p>
+                    <h2 style="font-size: 24px; color: #0f172a;">@Model.TotalAppointments</h2>
+                    <p style="font-size: 11px; color: var(--text-muted);">Total</p>
                 </div>
             </div>
             <div class="legend">
-                <div class="legend-item"><div class="legend-label"><span class="dot" style="background: #2dd4bf;"></span> Completed</div> <strong>312</strong></div>
-                <div class="legend-item"><div class="legend-label"><span class="dot" style="background: #fbbf24;"></span> Cancelled</div> <strong>64</strong></div>
-                <div class="legend-item"><div class="legend-label"><span class="dot" style="background: #a78bfa;"></span> No-show</div> <strong>52</strong></div>
+                <div class="legend-item"><div class="legend-label"><span class="dot" style="background: #2dd4bf;"></span> Completed</div> <strong>@Model.CompletedAppointments</strong></div>
+                <div class="legend-item"><div class="legend-label"><span class="dot" style="background: #fbbf24;"></span> Cancelled</div> <strong>@Model.CancelledAppointments</strong></div>
+                <div class="legend-item"><div class="legend-label"><span class="dot" style="background: #a78bfa;"></span> No-show</div> <strong>@Model.NoShowAppointments</strong></div>
             </div>
         </div>
     </div>
 
     <div class="workload-card">
-        <div class="chart-header"><div><h3>Doctor workload</h3><p>Appointments completed this month</p></div></div>
-        <div class="workload-row"><div class="doctor-name">Dr. Maya Patel</div><div class="progress-bg"><div class="progress-fill" style="width: 86%;"></div></div><div class="count">86</div></div>
-        <div class="workload-row"><div class="doctor-name">Dr. Sipho Khumalo</div><div class="progress-bg"><div class="progress-fill" style="width: 74%;"></div></div><div class="count">74</div></div>
-        <div class="workload-row"><div class="doctor-name">Dr. Tessa Adams</div><div class="progress-bg"><div class="progress-fill" style="width: 61%;"></div></div><div class="count">61</div></div>
+        <div class="chart-header">
+            <div>
+                <h3>Doctor workload</h3>
+                <p>Appointments completed in this period</p>
+            </div>
+        </div>
+
+        @if (Model.Workloads == null || !Model.Workloads.Any())
+        {
+            <p style="color: var(--text-muted); font-size: 13px;">No completed appointments in this period.</p>
+        }
+        else
+        {
+            @foreach (var doc in Model.Workloads)
+            {
+                <div class="workload-row">
+                    <div class="doctor-name">@doc.DoctorName</div>
+                    <div class="progress-bg"><div class="progress-fill" style="width: @(doc.Percentage)%;"></div></div>
+                    <div class="count">@doc.Count</div>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+<!-- DATE MODAL -->
+<div class="modal-backdrop" id="date-modal" style="display: none;">
+    <div class="modal" style="max-width: 400px;">
+        <div class="modal-header">
+            <h3>Change Date Range</h3>
+            <button class="modal-close" onclick="closeDateModal()">&times;</button>
+        </div>
+        <form method="get" asp-action="Index">
+            <div class="modal-body">
+                <div class="form-group-custom">
+                    <label>Start Date</label>
+                    <input type="date" name="startDate" required value="@Model.StartDate.ToString("yyyy-MM-dd")">
+                </div>
+                <div class="form-group-custom">
+                    <label>End Date</label>
+                    <input type="date" name="endDate" required value="@Model.EndDate.ToString("yyyy-MM-dd")">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" onclick="closeDateModal()">Cancel</button>
+                <button type="submit" class="btn-primary">Apply Dates</button>
+            </div>
+        </form>
     </div>
 </div>
 
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
+        // DATE MODAL LOGIC
+        function openDateModal() {
+            document.getElementById('date-modal').style.display = 'flex';
+        }
+        function closeDateModal() {
+            document.getElementById('date-modal').style.display = 'none';
+        }
+
+        // CHARTS LOGIC
         document.addEventListener("DOMContentLoaded", function() {
             if (window.Chart) {
                 const volumeCtx = document.getElementById('volumeChart').getContext('2d');
                 new Chart(volumeCtx, {
                     type: 'bar',
                     data: {
-                        labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-                        datasets: [{ data: [45, 65, 50, 80, 70, 90, 75], backgroundColor: '#2dd4bf', borderRadius: 4, barThickness: 32 }]
+                        labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.DailyLabels)),
+                        datasets: [{
+                            data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.DailyData)),
+                            backgroundColor: '#2dd4bf',
+                            borderRadius: 4,
+                            barThickness: 32
+                        }]
                     },
-                    options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false } }, scales: { y: { display: false, beginAtZero: true }, x: { grid: { display: false }, border: { display: false }, ticks: { color: '#94a3b8' } } } }
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { display: false, beginAtZero: true },
+                            x: { grid: { display: false }, border: { display: false }, ticks: { color: '#94a3b8' } }
+                        }
+                    }
                 });
 
                 const outcomesCtx = document.getElementById('outcomesChart').getContext('2d');
@@ -70,9 +153,22 @@
                     type: 'doughnut',
                     data: {
                         labels: ['Completed', 'Cancelled', 'No-show'],
-                        datasets: [{ data: [312, 64, 52], backgroundColor: ['#0d9488', '#fbbf24', '#a78bfa'], borderWidth: 0, cutout: '75%' }]
+                        datasets: [{
+                            data: [@Model.CompletedAppointments, @Model.CancelledAppointments, @Model.NoShowAppointments],
+                            backgroundColor: ['#0d9488', '#fbbf24', '#a78bfa'],
+                            borderWidth: 0,
+                            cutout: '75%'
+                        }]
                     },
-                    options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false }, tooltip: { enabled: false } } }
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        animation: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: { enabled: false }
+                        }
+                    }
                 });
             }
         });

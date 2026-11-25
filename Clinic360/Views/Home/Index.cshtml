@@ -1,81 +1,147 @@
-﻿@{
-    ViewData["Title"] = "Clinic Overview";
+﻿@model Clinic360.ViewModels.AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Administrator Overview";
     Layout = "_Layout";
 }
 
 <div id="overview-page">
-    <div class="page-header">
+
+    <!-- UNIQUE HERO BANNER -->
+    <div style="background: linear-gradient(135deg, #0b4f40 0%, #0d7a65 100%); border-radius: var(--radius-lg); padding: 40px; color: white; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 20px rgba(13, 122, 101, 0.15);">
         <div>
-            <p class="nav-title" style="margin-bottom: 8px;">CLINIC OVERVIEW</p>
-            <h1>Good morning, Jamie.</h1>
-            <p>Here's what's happening at Greenway Clinic today.</p>
+            <p style="font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; opacity: 0.8; margin-bottom: 8px;">SYSTEM ADMINISTRATION</p>
+            <h1 style="font-size: 32px; font-weight: 700; margin-bottom: 12px;">Welcome back, @ViewBag.AdminName.</h1>
+            <p style="font-size: 15px; opacity: 0.9; max-width: 500px; line-height: 1.5;">Clinic360 is operating normally. You have full administrative access to staff, reports, and system settings.</p>
         </div>
         <div style="display: flex; gap: 12px;">
-            <a asp-controller="Appointments" asp-action="Index" asp-route-view="calendar" class="btn-secondary" style="text-decoration: none;">View calendar</a>
-            <button class="btn-primary">+ New appointment</button>
+            <a asp-controller="Reports" asp-action="Index" class="btn-white" style="background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 12px 24px; border-radius: 8px; font-weight: 600; text-decoration: none;">View Reports</a>
+            <a asp-controller="Staff" asp-action="Index" class="btn-white" style="background: white; color: var(--primary); padding: 12px 24px; border-radius: 8px; font-weight: 600; text-decoration: none;">Manage Staff</a>
         </div>
     </div>
 
+    <!-- ADMIN STATS GRID -->
     <div class="stats-grid">
-        <div class="stat-card">
-            <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">📅</div>
-            <div class="stat-details"><p>Appointments today</p><h2>24</h2><span class="trend up">+8% from last Monday</span></div>
-            <div class="mini-chart"><div style="height: 40%;"></div><div style="height: 60%;"></div><div style="height: 100%;"></div><div style="height: 80%;"></div></div>
+        <div class="stat-card" style="border-top: 4px solid #0ea5e9;">
+            <div class="stat-icon" style="background: #e0f2fe; color: #0ea5e9;">
+                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+            </div>
+            <div class="stat-details">
+                <p>Total Patients</p>
+                <h2>@Model.TotalPatients</h2>
+                <span class="trend up">Registered in system</span>
+            </div>
         </div>
-        <div class="stat-card">
-            <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">✓</div>
-            <div class="stat-details"><p>Patients seen</p><h2>8</h2><span class="trend neutral">of 24 appointments</span></div>
+
+        <div class="stat-card" style="border-top: 4px solid #10b981;">
+            <div class="stat-icon" style="background: #dcfce7; color: #10b981;">
+                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+            </div>
+            <div class="stat-details">
+                <p>Total Appointments</p>
+                <h2>@Model.TotalAppointments</h2>
+                <span class="trend neutral">@Model.CompletedAppointments completed</span>
+            </div>
         </div>
-        <div class="stat-card">
-            <div class="stat-icon" style="background: #fef3c7; color: #d97706;">⏱</div>
-            <div class="stat-details"><p>Waiting now</p><h2>5</h2><span class="trend warning">12 min average wait</span></div>
+
+        <div class="stat-card" style="border-top: 4px solid #8b5cf6;">
+            <div class="stat-icon" style="background: #f3e8ff; color: #8b5cf6;">
+                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+            </div>
+            <div class="stat-details">
+                <p>Active Staff Accounts</p>
+                <h2>@Model.ActiveStaff</h2>
+                <span class="trend up">Doctors & Reception</span>
+            </div>
         </div>
-        <div class="stat-card">
-            <div class="stat-icon" style="background: #f3e8ff; color: #9333ea;">🩺</div>
-            <div class="stat-details"><p>Doctors on duty</p><h2>4</h2><span class="trend neutral">2 available right now</span></div>
+
+        <div class="stat-card" style="border-top: 4px solid #d97706;">
+            <div class="stat-icon" style="background: #fef3c7; color: #d97706;">
+                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+            </div>
+            <div class="stat-details">
+                <p>System Status</p>
+                <h2 style="color: #16a34a;">Online</h2>
+                <span class="trend neutral">All services running</span>
+            </div>
         </div>
     </div>
 
+    <!-- BOTTOM GRID -->
     <div class="dashboard-grid">
+
+        <!-- Live Audit Feed -->
         <div class="card">
             <div class="card-header">
-                <h3>Today's schedule</h3>
-                <a asp-controller="Appointments" asp-action="Index" class="view-all">View all &rarr;</a>
+                <div>
+                    <h3>System Audit Trail</h3>
+                    <p>Real-time log of critical system events</p>
+                </div>
+                <a asp-controller="AuditLogs" asp-action="Index" class="view-all">View full log &rarr;</a>
             </div>
-            <table class="data-table">
-                <thead><tr><th>TIME</th><th>PATIENT</th><th>APPOINTMENT</th><th>DOCTOR</th><th>STATUS</th></tr></thead>
-                <tbody>
-                    <tr>
-                        <td>08:30</td>
-                        <td><div class="patient-cell"><span class="avatar-sm av-blue">AT</span><div class="patient-info"><span class="name">Ava Thompson</span><span class="id">#P-083028</span></div></div></td>
-                        <td>Follow-up</td>
-                        <td>Dr. M. Patel</td>
-                        <td><span class="badge success">✓ Completed</span></td>
-                    </tr>
-                    <tr>
-                        <td>09:15</td>
-                        <td><div class="patient-cell"><span class="avatar-sm av-green">MR</span><div class="patient-info"><span class="name">Marcus Reed</span><span class="id">#P-091528</span></div></div></td>
-                        <td>General consultation</td>
-                        <td>Dr. M. Patel</td>
-                        <td><span class="badge info">~ In progress</span></td>
-                    </tr>
-                    <tr>
-                        <td>10:00</td>
-                        <td><div class="patient-cell"><span class="avatar-sm av-purple">NW</span><div class="patient-info"><span class="name">Nadia Williams</span><span class="id">#P-100028</span></div></div></td>
-                        <td>Annual check-up</td>
-                        <td>Dr. S. Khumalo</td>
-                        <td><span class="badge warning">⏱ Checked in</span></td>
-                    </tr>
-                </tbody>
-            </table>
+
+            <div class="agenda-list">
+                @if (Model.RecentActivity == null || !Model.RecentActivity.Any())
+                {
+                    <p style="color: var(--text-muted); font-size: 13px;">No recent activity.</p>
+                }
+                else
+                {
+                    @foreach (var log in Model.RecentActivity)
+                    {
+                        var color = log.Action.Contains("Created") ? "#16a34a" : (log.Action.Contains("Deactivated") ? "#dc2626" : "#0284c7");
+                        <div class="agenda-item" style="border-left: 3px solid @color; padding-left: 13px; margin-left: -16px; margin-right: -16px; padding-right: 16px;">
+                            <div class="agenda-time" style="width: 80px; font-size: 11px;">
+                                @log.Timestamp.ToString("HH:mm")
+                                <div style="color: var(--text-muted); font-weight: 400;">@log.Timestamp.ToString("dd MMM")</div>
+                            </div>
+                            <div class="agenda-info">
+                                <span class="name" style="font-weight: 600;">@log.Action</span>
+                                <span class="reason">By @log.UserName • @log.EntityType (@log.EntityId)</span>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
         </div>
+
+        <!-- Top Doctor Performance -->
         <div class="card">
-            <div class="card-header"><h3>Patient queue</h3><span style="font-size: 13px; color: var(--text-muted);">5 patients waiting</span></div>
-            <div class="queue-list">
-                <div class="queue-item"><span class="queue-num">01</span><span class="avatar-sm av-purple">NW</span><div class="queue-info"><h4>Nadia Williams</h4><p>Checked in 9:42</p></div><span class="queue-time">3 min</span></div>
-                <div class="queue-item"><span class="queue-num">02</span><span class="avatar-sm av-amber">DO</span><div class="queue-info"><h4>Daniel Okafor</h4><p>Checked in 9:35</p></div><span class="queue-time">10 min</span></div>
+            <div class="card-header">
+                <div>
+                    <h3>Top Performing Doctors</h3>
+                    <p>Based on completed appointments (Last 30 days)</p>
+                </div>
+                <a asp-controller="Staff" asp-action="Index" class="view-all">View staff &rarr;</a>
             </div>
-            <button class="btn-secondary btn-full">Open full queue &rarr;</button>
+
+            <div class="task-list" style="gap: 16px;">
+                @if (Model.TopDoctors == null || !Model.TopDoctors.Any())
+                {
+                    <p style="color: var(--text-muted); font-size: 13px;">No data available.</p>
+                }
+                else
+                {
+                    @foreach (var doc in Model.TopDoctors)
+                    {
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <div style="flex: 1;">
+                                <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 4px;">
+                                    <span>@doc.DoctorName</span>
+                                    <span style="color: var(--text-muted);">@doc.Count appointments</span>
+                                </div>
+                                <div class="progress-bg" style="height: 8px; background: #f1f5f9; border-radius: 4px; overflow: hidden;">
+                                    <div style="height: 100%; background: #0d7a65; width: @(doc.Percentage)%; border-radius: 4px;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+
+            <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); text-align: center;">
+                <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">Need a detailed breakdown?</p>
+                <a asp-controller="Reports" asp-action="Index" class="btn-secondary btn-full" style="justify-content: center;">Open Full Reports</a>
+            </div>
         </div>
     </div>
 </div>

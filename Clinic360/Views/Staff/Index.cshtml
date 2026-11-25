@@ -1,4 +1,5 @@
-﻿@{
+﻿@model List<Clinic360.ViewModels.StaffViewModel>
+@{
     ViewData["Title"] = "Staff & Doctors";
     Layout = "_Layout";
 }
@@ -8,62 +9,147 @@
         <div>
             <p class="nav-title" style="margin-bottom: 8px;">TEAM MANAGEMENT</p>
             <h1>Staff &amp; doctors</h1>
-            <p>Manage clinic access, roles, and doctor availability.</p>
+            <p>Manage clinic access, roles, and availability.</p>
         </div>
-        <button class="btn-primary">+ Invite staff member</button>
     </div>
 
     <div class="table-container">
         <div class="table-header">
-            <span class="record-count">5 records</span>
-            <div class="table-actions"><button class="btn-secondary">Filter</button><button class="btn-secondary">Export</button></div>
+            <span class="record-count">@(Model?.Count ?? 0) records</span>
+            <div class="table-actions">
+                <button class="btn-secondary">Filter</button>
+                <button class="btn-secondary">Export</button>
+            </div>
         </div>
         <table class="data-table">
             <thead>
-                <tr><th style="width: 30%;">TEAM MEMBER</th><th style="width: 15%;">ROLE</th><th style="width: 20%;">SPECIALIZATION</th><th style="width: 15%;">TODAY</th><th style="width: 10%;">ACCOUNT</th><th style="width: 5%;"></th></tr>
+                <tr>
+                    <th style="width: 30%;">TEAM MEMBER</th>
+                    <th style="width: 20%;">ROLE</th>
+                    <th style="width: 25%;">EMAIL</th>
+                    <th style="width: 15%;">STATUS</th>
+                    <th style="width: 10%;"></th>
+                </tr>
             </thead>
             <tbody>
-                <tr>
-                    <td><div class="patient-cell"><span class="avatar-sm av-blue">DM</span><span class="name">Dr. Maya Patel</span></div></td>
-                    <td>Doctor</td>
-                    <td>General practice</td>
-                    <td>08:00 - 16:30</td>
-                    <td><span class="badge success">Active</span></td>
-                    <td class="action-arrow">&rarr;</td>
-                </tr>
-                <tr>
-                    <td><div class="patient-cell"><span class="avatar-sm av-green">DS</span><span class="name">Dr. Sipho Khumalo</span></div></td>
-                    <td>Doctor</td>
-                    <td>Family medicine</td>
-                    <td>09:00 - 17:00</td>
-                    <td><span class="badge success">Active</span></td>
-                    <td class="action-arrow">&rarr;</td>
-                </tr>
-                <tr>
-                    <td><div class="patient-cell"><span class="avatar-sm av-purple">DT</span><span class="name">Dr. Tessa Adams</span></div></td>
-                    <td>Doctor</td>
-                    <td>Internal medicine</td>
-                    <td>08:30 - 15:00</td>
-                    <td><span class="badge success">Active</span></td>
-                    <td class="action-arrow">&rarr;</td>
-                </tr>
-                <tr>
-                    <td><div class="patient-cell"><span class="avatar-sm av-amber">JS</span><span class="name">Jamie Smith</span></div></td>
-                    <td>Administrator</td>
-                    <td>Operations</td>
-                    <td>08:00 - 17:00</td>
-                    <td><span class="badge success">Active</span></td>
-                    <td class="action-arrow">&rarr;</td>
-                </tr>
-                <tr>
-                    <td><div class="patient-cell"><span class="avatar-sm av-slate">TM</span><span class="name">Thandi Mokoena</span></div></td>
-                    <td>Receptionist</td>
-                    <td>Front desk</td>
-                    <td>07:30 - 16:00</td>
-                    <td><span class="badge success">Active</span></td>
-                    <td class="action-arrow">&rarr;</td>
-                </tr>
+                @if (Model == null || !Model.Any())
+                {
+                    <tr><td colspan="5" style="text-align:center; padding:32px;">No staff found.</td></tr>
+                }
+                else
+                {
+                    @foreach (var staff in Model)
+                    {
+                        <tr>
+                            <td>
+                                <div class="patient-cell">
+                                    <span class="avatar-sm av-blue">@staff.Initials</span>
+                                    <span class="name">@staff.FullName</span>
+                                </div>
+                            </td>
+                            <td>@staff.Role</td>
+                            <td>@staff.Email</td>
+                            <td>
+                                @if (staff.IsActive)
+                                {
+                                    <span class="badge success">Active</span>
+                                }
+                                else
+                                {
+                                    <span class="badge" style="background:#fee2e2; color:#dc2626;">Inactive</span>
+                                }
+                            </td>
+                            <td class="action-arrow" style="cursor: pointer;" onclick="openStaffModal('@staff.Id', '@staff.FullName', '@staff.Role', '@staff.Email', '@staff.PhoneNumber', @staff.IsActive.ToString().ToLower())">
+                                &rarr;
+                            </td>
+                        </tr>
+                    }
+                }
             </tbody>
         </table>
     </div>
 </div>
+
+<!-- STAFF DETAILS MODAL -->
+<div class="modal-backdrop" id="staff-modal" style="display: none;">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Staff Details</h3>
+            <button class="modal-close" onclick="closeStaffModal()">&times;</button>
+        </div>
+
+        <div class="modal-body">
+            <div class="form-group-custom">
+                <label>Full Name</label>
+                <input type="text" id="modal-name" readonly style="background:#f8fafc;">
+            </div>
+            <div class="form-group-custom">
+                <label>Role</label>
+                <input type="text" id="modal-role" readonly style="background:#f8fafc;">
+            </div>
+            <div class="form-group-custom">
+                <label>Email Address</label>
+                <input type="text" id="modal-email" readonly style="background:#f8fafc;">
+            </div>
+            <div class="form-group-custom">
+                <label>Phone Number</label>
+                <input type="text" id="modal-phone" readonly style="background:#f8fafc;">
+            </div>
+            <div class="form-group-custom">
+                <label>Account Status</label>
+                <div id="modal-status-badge"></div>
+            </div>
+        </div>
+
+        <div class="modal-footer" style="justify-content: space-between;">
+            <!-- Deactivate/Activate Form -->
+            <form id="toggle-form" method="post" asp-action="ToggleStatus" style="margin: 0;">
+                <input type="hidden" name="id" id="modal-user-id" value="" />
+                <input type="hidden" name="isActive" id="modal-is-active" value="" />
+                <button type="submit" class="btn-secondary" id="modal-toggle-btn"></button>
+            </form>
+
+            <button type="button" class="btn-primary" onclick="closeStaffModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openStaffModal(id, name, role, email, phone, isActive) {
+            // Populate text fields
+            document.getElementById('modal-name').value = name;
+            document.getElementById('modal-role').value = role;
+            document.getElementById('modal-email').value = email;
+            document.getElementById('modal-phone').value = phone;
+
+            // Setup status badge
+            var statusBadge = document.getElementById('modal-status-badge');
+            if (isActive) {
+                statusBadge.innerHTML = '<span class="badge success">Active</span>';
+                document.getElementById('modal-toggle-btn').innerText = "Deactivate Account";
+                document.getElementById('modal-toggle-btn').style.color = "#dc2626";
+                document.getElementById('modal-toggle-btn').style.borderColor = "#fecaca";
+                document.getElementById('modal-toggle-btn').style.backgroundColor = "#fee2e2";
+                document.getElementById('modal-is-active').value = "false"; // Will set to false
+            } else {
+                statusBadge.innerHTML = '<span class="badge" style="background:#fee2e2; color:#dc2626;">Inactive</span>';
+                document.getElementById('modal-toggle-btn').innerText = "Activate Account";
+                document.getElementById('modal-toggle-btn').style.color = "#16a34a";
+                document.getElementById('modal-toggle-btn').style.borderColor = "#bbf7d0";
+                document.getElementById('modal-toggle-btn').style.backgroundColor = "#dcfce7";
+                document.getElementById('modal-is-active').value = "true"; // Will set to true
+            }
+
+            // Set hidden ID
+            document.getElementById('modal-user-id').value = id;
+
+            // Show modal
+            document.getElementById('staff-modal').style.display = 'flex';
+        }
+
+        function closeStaffModal() {
+            document.getElementById('staff-modal').style.display = 'none';
+        }
+    </script>
+}

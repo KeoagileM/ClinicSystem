@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Clinic360</title>
+    <title>@ViewData["Title"] - PulsePoint</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,10 +13,11 @@
 <body>
 
     <div class="auth-container">
+        <!-- LEFT BRANDING PANEL -->
         <div class="auth-brand-panel">
             <div class="auth-brand-header">
-                <div class="brand-logo">✚</div>
-                Clinic360
+                <!-- PULSEPOINT LOGO -->
+                    <img src="~/images/Analysis_output_1-removebg-preview.png" alt="PulsePoint" style="height: 50px;" />
             </div>
 
             <div class="auth-brand-content">
@@ -38,14 +39,14 @@
                         Private local demonstration
                     </div>
                 </div>
-                </div>
+            </div>
 
             <div class="auth-brand-footer">
-                Clinic360 demonstration - Synthetic data only
+                PulsePoint demonstration - Synthetic data only
             </div>
-            <div class="auth-brand-footer">Clinic360 demonstration - Synthetic data only</div>
         </div>
 
+        <!-- RIGHT FORM PANEL -->
         <div class="auth-form-panel">
             <div class="auth-form-wrapper">
                 @RenderBody()

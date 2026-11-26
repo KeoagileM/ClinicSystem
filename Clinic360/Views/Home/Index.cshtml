@@ -7,7 +7,7 @@
 <div id="overview-page">
 
     <!-- UNIQUE HERO BANNER -->
-    <div style="background: linear-gradient(135deg, #0b4f40 0%, #0d7a65 100%); border-radius: var(--radius-lg); padding: 40px; color: white; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 20px rgba(13, 122, 101, 0.15);">
+    <div style="background: linear-gradient(135deg, var(--navy) 0%, var(--primary) 100%); border-radius: var(--radius-lg); padding: 40px; color: white; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 20px rgba(10, 25, 62, 0.15);">
         <div>
             <p style="font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; opacity: 0.8; margin-bottom: 8px;">SYSTEM ADMINISTRATION</p>
             <h1 style="font-size: 32px; font-weight: 700; margin-bottom: 12px;">Welcome back, @ViewBag.AdminName.</h1>
@@ -15,14 +15,15 @@
         </div>
         <div style="display: flex; gap: 12px;">
             <a asp-controller="Reports" asp-action="Index" class="btn-white" style="background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 12px 24px; border-radius: 8px; font-weight: 600; text-decoration: none;">View Reports</a>
-            <a asp-controller="Staff" asp-action="Index" class="btn-white" style="background: white; color: var(--primary); padding: 12px 24px; border-radius: 8px; font-weight: 600; text-decoration: none;">Manage Staff</a>
+            <a asp-controller="Staff" asp-action="Index" class="btn-white" style="background: white; color: var(--navy); padding: 12px 24px; border-radius: 8px; font-weight: 600; text-decoration: none;">Manage Staff</a>
         </div>
     </div>
 
     <!-- ADMIN STATS GRID -->
     <div class="stats-grid">
-        <div class="stat-card" style="border-top: 4px solid #0ea5e9;">
-            <div class="stat-icon" style="background: #e0f2fe; color: #0ea5e9;">
+        <!-- Card 1: Teal -->
+        <div class="stat-card" style="border-top: 4px solid var(--primary);">
+            <div class="stat-icon" style="background: var(--primary-light); color: var(--primary);">
                 <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
             </div>
             <div class="stat-details">
@@ -32,8 +33,9 @@
             </div>
         </div>
 
-        <div class="stat-card" style="border-top: 4px solid #10b981;">
-            <div class="stat-icon" style="background: #dcfce7; color: #10b981;">
+        <!-- Card 2: Navy -->
+        <div class="stat-card" style="border-top: 4px solid var(--navy);">
+            <div class="stat-icon" style="background: #f1f5f9; color: var(--navy);">
                 <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
             </div>
             <div class="stat-details">
@@ -43,8 +45,9 @@
             </div>
         </div>
 
-        <div class="stat-card" style="border-top: 4px solid #8b5cf6;">
-            <div class="stat-icon" style="background: #f3e8ff; color: #8b5cf6;">
+        <!-- Card 3: Light Teal -->
+        <div class="stat-card" style="border-top: 4px solid #5eead4;">
+            <div class="stat-icon" style="background: #ccfbf1; color: #0f766e;">
                 <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
             </div>
             <div class="stat-details">
@@ -54,13 +57,14 @@
             </div>
         </div>
 
-        <div class="stat-card" style="border-top: 4px solid #d97706;">
-            <div class="stat-icon" style="background: #fef3c7; color: #d97706;">
+        <!-- Card 4: Navy -->
+        <div class="stat-card" style="border-top: 4px solid var(--navy);">
+            <div class="stat-icon" style="background: #f1f5f9; color: var(--navy);">
                 <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
             </div>
             <div class="stat-details">
                 <p>System Status</p>
-                <h2 style="color: #16a34a;">Online</h2>
+                <h2 style="color: var(--primary);">Online</h2>
                 <span class="trend neutral">All services running</span>
             </div>
         </div>

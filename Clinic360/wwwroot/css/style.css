@@ -1,8 +1,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
-    --primary: #0d7a65;
-    --primary-light: #e6f3f0;
+    /* PULSEPOINT BRAND COLORS */
+    --primary: #0da5a5; /* Teal */
+    --primary-light: #e6f7f7; /* Light Teal */
+    --navy: #0a193e; /* Navy Blue */
+
     --bg-body: #f8f9fa;
     --bg-card: #ffffff;
     --text-main: #1e293b;
@@ -42,6 +45,7 @@ body {
     height: 100vh;
     left: 0;
     top: 0;
+    z-index: 100;
 }
 
 .brand {
@@ -54,20 +58,22 @@ body {
 }
 
 .brand-logo {
-    background: var(--primary);
-    color: white;
-    width: 36px;
-    height: 36px;
-    border-radius: 8px;
+    width: 300px;
+    height: 60px;
     display: flex;
     align-items: center;
-    justify-content: center;
-    font-size: 20px;
+    justify-content: flex-start;
 }
+
+    .brand-logo img {
+        max-height: 100%;
+        max-width: 100%;
+        object-fit: contain;
+    }
 
 .brand-text h1 {
     font-size: 18px;
-    color: #0f172a;
+    color: var(--navy);
     font-weight: 700;
 }
 
@@ -78,6 +84,7 @@ body {
 
 .nav-section {
     padding: 24px 16px;
+    overflow-y: auto;
 }
 
 .nav-title {
@@ -146,7 +153,7 @@ body {
     .help-box h4 {
         font-size: 14px;
         margin-bottom: 4px;
-        color: #0f172a;
+        color: var(--navy);
     }
 
     .help-box p {
@@ -186,7 +193,7 @@ body {
 .user-info h4 {
     font-size: 13px;
     margin-bottom: 2px;
-    color: #0f172a;
+    color: var(--navy);
 }
 
 .user-info p {
@@ -327,7 +334,7 @@ body {
 }
 
     .btn-primary:hover {
-        background: #0a5f4f;
+        background: #0b8585;
     }
 
 .btn-secondary {
@@ -359,7 +366,7 @@ body {
 
     .page-header h1 {
         font-size: 28px;
-        color: #0f172a;
+        color: var(--navy);
         margin-bottom: 8px;
     }
 
@@ -447,7 +454,7 @@ body {
 
     .patient-info .name {
         font-weight: 500;
-        color: #0f172a;
+        color: var(--navy);
     }
 
     .patient-info .id {
@@ -471,8 +478,8 @@ body {
     }
 
     .badge.info {
-        background: #e0f2fe;
-        color: #0284c7;
+        background: var(--primary-light);
+        color: var(--primary);
     }
 
     .badge.warning {
@@ -483,6 +490,16 @@ body {
     .badge.purple {
         background: #f3e8ff;
         color: #9333ea;
+    }
+
+    .badge.danger {
+        background: #fee2e2;
+        color: #dc2626;
+    }
+
+    .badge.neutral {
+        background: #f1f5f9;
+        color: #475569;
     }
 
 .action-arrow {
@@ -515,30 +532,22 @@ body {
         margin-bottom: 24px;
     }
 
-    #overview-page .stat-card{
-        background: white;
-        border: 1px solid var(--border);
-        border-radius: var(--radius-lg);
-        padding: 32px; /* Increased from 24px */
-        display: flex;
-        align-items: flex-start; /* Aligns to top */
-        gap: 20px; /* Increased gap */
-        position: relative;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
-    
-    }
+    #overview-page .stat-card,
     #reception-overview .stat-card {
         background: white;
         border: 1px solid var(--border);
         border-radius: var(--radius-lg);
-        padding: 24px;
+        padding: 32px;
         display: flex;
-        gap: 16px;
+        align-items: flex-start;
+        gap: 20px;
         position: relative;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
     }
 
-    #overview-page .stat-icon {
-        width: 56px; /* Slightly larger icon container */
+    #overview-page .stat-icon,
+    #reception-overview .stat-icon {
+        width: 56px;
         height: 56px;
         border-radius: var(--radius-md);
         display: flex;
@@ -546,56 +555,38 @@ body {
         justify-content: center;
         font-size: 24px;
         flex-shrink: 0;
+        background: var(--primary-light);
+        color: var(--primary);
     }
 
-    #reception-overview .stat-icon {
-        width: 48px;
-        height: 48px;
-        border-radius: var(--radius-md);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 20px;
-        flex-shrink: 0;
-    }
-    #overview-page .stat-details {
+    #overview-page .stat-details,
+    #reception-overview .stat-details {
         display: flex;
         flex-direction: column;
         justify-content: center;
     }
 
-        #overview-page .stat-details p {
+        #overview-page .stat-details p,
+        #reception-overview .stat-details p {
             font-size: 14px;
             color: var(--text-muted);
             margin-bottom: 6px;
             font-weight: 500;
         }
-    #reception-overview .stat-details p {
-        font-size: 13px;
-        color: var(--text-muted);
-        margin-bottom: 4px;
-    }
 
-    #overview-page .stat-details h2 {
-        font-size: 32px;
-        color: #0f172a;
-        margin-bottom: 8px;
-        line-height: 1;
-    }
-    #reception-overview .stat-details h2 {
-        font-size: 28px;
-        color: #0f172a;
-        margin-bottom: 8px;
-    }
+        #overview-page .stat-details h2,
+        #reception-overview .stat-details h2 {
+            font-size: 32px;
+            color: var(--navy);
+            margin-bottom: 8px;
+            line-height: 1;
+        }
 
-    #overview-page .trend {
+    #overview-page .trend,
+    #reception-overview .trend {
         font-size: 13px;
         font-weight: 500;
         margin-top: auto;
-    }
-    #reception-overview .trend {
-        font-size: 12px;
-        font-weight: 500;
     }
 
         #overview-page .trend.up,
@@ -625,8 +616,9 @@ body {
 
         #overview-page .mini-chart div {
             width: 6px;
-            background: #86efac;
+            background: var(--primary);
             border-radius: 2px;
+            opacity: 0.5;
         }
 
     #overview-page .dashboard-grid,
@@ -655,7 +647,7 @@ body {
         #overview-page .card-header h3,
         #reception-overview .card-header h3 {
             font-size: 16px;
-            color: #0f172a;
+            color: var(--navy);
         }
 
     #overview-page .view-all,
@@ -696,7 +688,7 @@ body {
         #reception-overview .queue-info h4 {
             font-size: 14px;
             margin-bottom: 2px;
-            color: #0f172a;
+            color: var(--navy);
         }
 
         #overview-page .queue-info p,
@@ -736,7 +728,7 @@ body {
 
         #doctor-dashboard .page-header h1 {
             font-size: 28px;
-            color: #0f172a;
+            color: var(--navy);
             margin-bottom: 8px;
         }
 
@@ -753,7 +745,7 @@ body {
     }
 
     #doctor-dashboard .up-next-card {
-        background: #0d7a65;
+        background: var(--primary);
         border-radius: var(--radius-lg);
         padding: 32px;
         color: white;
@@ -875,7 +867,7 @@ body {
 
     #doctor-dashboard .big-date h2 {
         font-size: 48px;
-        color: #0f172a;
+        color: var(--navy);
         line-height: 1;
         margin-bottom: 4px;
     }
@@ -908,7 +900,7 @@ body {
         }
 
         #doctor-dashboard .shift-details strong {
-            color: #0f172a;
+            color: var(--navy);
             font-weight: 600;
         }
 
@@ -938,6 +930,8 @@ body {
         justify-content: center;
         font-size: 18px;
         flex-shrink: 0;
+        background: var(--primary-light);
+        color: var(--primary);
     }
 
     #doctor-dashboard .stat-info h4 {
@@ -949,7 +943,7 @@ body {
 
     #doctor-dashboard .stat-info h2 {
         font-size: 24px;
-        color: #0f172a;
+        color: var(--navy);
         margin-bottom: 4px;
     }
 
@@ -980,7 +974,7 @@ body {
 
         #doctor-dashboard .card-header h3 {
             font-size: 16px;
-            color: #0f172a;
+            color: var(--navy);
             margin-bottom: 4px;
         }
 
@@ -1029,7 +1023,7 @@ body {
     #doctor-dashboard .agenda-time {
         font-size: 13px;
         font-weight: 600;
-        color: #0f172a;
+        color: var(--navy);
         width: 40px;
     }
 
@@ -1042,7 +1036,7 @@ body {
         #doctor-dashboard .agenda-info .name {
             font-weight: 600;
             font-size: 14px;
-            color: #0f172a;
+            color: var(--navy);
         }
 
         #doctor-dashboard .agenda-info .reason {
@@ -1092,6 +1086,8 @@ body {
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
+        background: var(--primary-light);
+        color: var(--primary);
     }
 
     #doctor-dashboard .task-content {
@@ -1100,7 +1096,7 @@ body {
 
         #doctor-dashboard .task-content h4 {
             font-size: 13px;
-            color: #0f172a;
+            color: var(--navy);
             margin-bottom: 2px;
             font-weight: 600;
         }
@@ -1167,7 +1163,7 @@ body {
 
         #appointments-page .stat-box h3 {
             font-size: 28px;
-            color: #0f172a;
+            color: var(--navy);
         }
 
     #appointments-page .table-container {
@@ -1176,7 +1172,7 @@ body {
 
         #appointments-page .table-container h3 {
             font-size: 16px;
-            color: #0f172a;
+            color: var(--navy);
             margin-bottom: 20px;
             padding-bottom: 16px;
             border-top: 20px solid white;
@@ -1193,7 +1189,6 @@ body {
         display: flex;
         gap: 24px;
         margin-top: 24px;
-
     }
 
     #appointments-page .calendar-sidebar {
@@ -1203,11 +1198,6 @@ body {
         border-radius: var(--radius-lg);
         border: 1px solid var(--border);
         height: fit-content;
-        /* THIS ADDS THE RESIZE HANDLE */
-        resize: horizontal;
-        overflow: auto;
-        min-width: 220px;
-        max-width: 450px;
     }
 
     #appointments-page .mini-calendar-header {
@@ -1217,7 +1207,7 @@ body {
         margin-bottom: 16px;
         font-size: 15px;
         font-weight: 600;
-        color: #0f172a;
+        color: var(--navy);
     }
 
     #appointments-page .mini-calendar-grid {
@@ -1282,7 +1272,7 @@ body {
 
         #appointments-page .calendar-stats h4 {
             font-size: 20px;
-            color: #0f172a;
+            color: var(--navy);
         }
 
         #appointments-page .calendar-stats p {
@@ -1295,13 +1285,12 @@ body {
         background: white;
         border-radius: var(--radius-lg);
         border: 1px solid var(--border);
-        overflow-x: auto; /* Allow horizontal scroll if needed */
+        overflow-x: auto;
     }
 
     #appointments-page .calendar-grid {
         display: grid;
-        /* The first column is now a variable (default 80px) */
-        grid-template-columns: var(--time-col-width, 80px) repeat(7, minmax(120px, 1fr));
+        grid-template-columns: 80px repeat(7, minmax(120px, 1fr));
         grid-auto-rows: 150px;
         min-width: 900px;
     }
@@ -1345,7 +1334,7 @@ body {
         border-bottom: 1px solid var(--border);
         border-right: 1px solid var(--border);
         position: relative;
-        top: -8px; /* Pulls the text up to align with the line */
+        top: -8px;
         background: white;
         display: flex;
         justify-content: flex-end;
@@ -1355,15 +1344,10 @@ body {
     #appointments-page .cal-slot {
         border-bottom: 1px solid var(--border);
         border-left: 1px solid var(--border);
-        position: relative; /* Essential for positioning events inside */
+        position: relative;
         width: 100%;
         height: 100%;
     }
-
-        #appointments-page .cal-slot.grid-bg {
-            background-image: linear-gradient(to right, transparent 1px, #f1f5f9 1px);
-            background-size: calc(100% / 7) 100%;
-        }
 
     #appointments-page .event {
         position: absolute;
@@ -1376,16 +1360,9 @@ body {
         cursor: pointer;
         box-shadow: 0 1px 3px rgba(0,0,0,0.1);
         z-index: 5;
-        /* NEW: This makes the box resizable */
-        overflow: auto;
-        resize: vertical; /* Use 'both' if you want them to drag the sides too */
-        min-height: 40px; /* Prevent it from shrinking too small */
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
-
-        /* Optional: Make the resize handle look a bit nicer */
-        #appointments-page .event::-webkit-resizer {
-            background-color: transparent;
-        }
 
         #appointments-page .event strong {
             display: block;
@@ -1396,30 +1373,6 @@ body {
         #appointments-page .event span {
             display: block;
             color: #475569;
-        }
-
-        #appointments-page .event.green {
-            background: #dcfce7;
-            border-color: #16a34a;
-            color: #166534;
-        }
-
-        #appointments-page .event.red {
-            background: #fee2e2;
-            border-color: #ef4444;
-            color: #991b1b;
-        }
-
-        #appointments-page .event.purple {
-            background: #f3e8ff;
-            border-color: #9333ea;
-            color: #6b21a8;
-        }
-
-        #appointments-page .event.yellow {
-            background: #fef3c7;
-            border-color: #d97706;
-            color: #92400e;
         }
 
 /* --- PATIENTS PAGE --- */
@@ -1450,7 +1403,7 @@ body {
 
         #clinical-records-page .page-header h1 {
             font-size: 28px;
-            color: #0f172a;
+            color: var(--navy);
             margin-bottom: 8px;
         }
 
@@ -1487,7 +1440,7 @@ body {
 
     .my-patients-card h3 {
         font-size: 15px;
-        color: #0f172a;
+        color: var(--navy);
         margin-bottom: 4px;
     }
 
@@ -1530,7 +1483,7 @@ body {
         .patient-list-item .info h4 {
             font-size: 13px;
             font-weight: 600;
-            color: #0f172a;
+            color: var(--navy);
             margin-bottom: 2px;
         }
 
@@ -1578,7 +1531,7 @@ body {
 
         .active-patient-header .details h2 {
             font-size: 20px;
-            color: #0f172a;
+            color: var(--navy);
             margin-bottom: 4px;
         }
 
@@ -1608,7 +1561,7 @@ body {
 .demographic-item span {
     font-size: 13px;
     font-weight: 500;
-    color: #0f172a;
+    color: var(--navy);
 }
 
     .demographic-item span.warning {
@@ -1628,7 +1581,7 @@ body {
 
         .consultation-form .form-header h3 {
             font-size: 16px;
-            color: #0f172a;
+            color: var(--navy);
             margin-bottom: 4px;
         }
 
@@ -1656,7 +1609,7 @@ body {
     .form-group-custom label {
         font-size: 13px;
         font-weight: 600;
-        color: #0f172a;
+        color: var(--navy);
     }
 
     .form-group-custom textarea, .form-group-custom input {
@@ -1706,7 +1659,7 @@ body {
 
     .previous-consultations h3 {
         font-size: 16px;
-        color: #0f172a;
+        color: var(--navy);
         margin-bottom: 4px;
     }
 
@@ -1738,7 +1691,7 @@ body {
     .history-header h4 {
         font-size: 13px;
         font-weight: 600;
-        color: #0f172a;
+        color: var(--navy);
     }
 
     .history-header .badge-completed {
@@ -1785,7 +1738,7 @@ body {
     }
 
     #reports-page .period-banner {
-        background: #e6f3f0;
+        background: var(--primary-light);
         border-radius: var(--radius-md);
         padding: 16px 24px;
         margin-bottom: 24px;
@@ -1796,14 +1749,14 @@ body {
 
         #reports-page .period-banner p {
             font-size: 12px;
-            color: #0d7a65;
+            color: var(--primary);
             font-weight: 500;
             margin-bottom: 4px;
         }
 
         #reports-page .period-banner h4 {
             font-size: 15px;
-            color: #0f172a;
+            color: var(--navy);
         }
 
         #reports-page .period-banner button {
@@ -1843,7 +1796,7 @@ body {
 
         #reports-page .chart-header h3 {
             font-size: 16px;
-            color: #0f172a;
+            color: var(--navy);
             margin-bottom: 4px;
         }
 
@@ -1922,7 +1875,7 @@ body {
 
     #reports-page .progress-fill {
         height: 100%;
-        background: #2dd4bf;
+        background: var(--primary);
         border-radius: 4px;
     }
 
@@ -1930,7 +1883,7 @@ body {
         width: 40px;
         text-align: right;
         font-weight: 600;
-        color: #0f172a;
+        color: var(--navy);
     }
 
 /* --- STAFF PAGE --- */
@@ -2004,7 +1957,7 @@ body {
 
         #settings-page .settings-content h2 {
             font-size: 18px;
-            color: #0f172a;
+            color: var(--navy);
             margin-bottom: 4px;
         }
 
@@ -2035,7 +1988,7 @@ body {
         #settings-page .form-group label {
             font-size: 13px;
             font-weight: 600;
-            color: #0f172a;
+            color: var(--navy);
         }
 
         #settings-page .form-group input, #settings-page .form-group textarea {
@@ -2045,7 +1998,7 @@ body {
             font-size: 14px;
             font-family: inherit;
             outline: none;
-            color: #0f172a;
+            color: var(--navy);
             background: #f8fafc;
         }
 
@@ -2071,7 +2024,7 @@ body {
 
 .auth-brand-panel {
     width: 45%;
-    background: linear-gradient(135deg, #0b4f40 0%, #0d7a65 100%);
+    background: linear-gradient(135deg, var(--navy) 0%, var(--primary) 100%);
     padding: 48px;
     display: flex;
     flex-direction: column;
@@ -2213,7 +2166,7 @@ body {
 
         .auth-form-wrapper .form-header h2 {
             font-size: 32px;
-            color: #0f172a;
+            color: var(--navy);
             margin-bottom: 8px;
             font-weight: 700;
         }
@@ -2233,7 +2186,7 @@ body {
     .auth-form-group label {
         font-size: 13px;
         font-weight: 600;
-        color: #0f172a;
+        color: var(--navy);
     }
 
 .auth-input-wrapper {
@@ -2256,7 +2209,7 @@ body {
         border: 1px solid var(--border);
         border-radius: var(--radius-md);
         font-size: 14px;
-        color: #0f172a;
+        color: var(--navy);
         outline: none;
         transition: border-color 0.2s;
         background: white;
@@ -2289,7 +2242,7 @@ body {
 }
 
     .auth-btn:hover {
-        background: #0a5f4f;
+        background: #0b8585;
     }
 
 .auth-footer {
@@ -2333,7 +2286,7 @@ body {
     }
 
     .demo-account-row strong {
-        color: #0f172a;
+        color: var(--navy);
         font-weight: 500;
     }
 
@@ -2348,12 +2301,12 @@ body {
 
 /* Role badge */
 .sidebar-role {
-    padding: 0 24px 16px;
+    padding:  25px 15px;
     border-bottom: 1px solid var(--border);
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.6px;
     text-transform: uppercase;
@@ -2371,46 +2324,34 @@ body {
     margin-bottom: 4px;
 }
 
-/* Coloured role accents */
-.sidebar.sidebar-admin .brand-logo {
-    background: #0d7a65;
-}
-
-.sidebar.sidebar-doctor .brand-logo {
-    background: #0284c7;
-}
-
-.sidebar.sidebar-reception .brand-logo {
-    background: #d97706;
-}
-
+/* Active states for all sidebars (PulsePoint colors) */
 .sidebar.sidebar-admin .nav-item.active {
-    background: #e6f3f0;
-    color: #0d7a65;
+    background: var(--primary-light);
+    color: var(--primary);
 }
 
 .sidebar.sidebar-doctor .nav-item.active {
-    background: #e0f2fe;
-    color: #0284c7;
+    background: var(--primary-light);
+    color: var(--primary);
 }
 
 .sidebar.sidebar-reception .nav-item.active {
-    background: #fef3c7;
-    color: #d97706;
+    background: var(--primary-light);
+    color: var(--primary);
 }
 
 .sidebar.sidebar-doctor .nav-badge {
-    background: #0284c7;
+    background: var(--primary);
 }
 
 .sidebar.sidebar-reception .nav-badge {
-    background: #d97706;
+    background: var(--primary);
 }
 
 /* Doctor "today" mini-card */
 .sidebar-today {
-    background: #f0f9ff;
-    border: 1px solid #bae6fd;
+    background: var(--primary-light);
+    border: 1px solid #b2dfd5;
     padding: 14px 16px;
     border-radius: var(--radius-lg);
     margin-bottom: 12px;
@@ -2421,7 +2362,7 @@ body {
         font-weight: 700;
         letter-spacing: 0.6px;
         text-transform: uppercase;
-        color: #0284c7;
+        color: var(--primary);
         margin-bottom: 8px;
     }
 
@@ -2429,7 +2370,7 @@ body {
         display: flex;
         justify-content: space-between;
         font-size: 12px;
-        color: #0f172a;
+        color: var(--navy);
         margin-bottom: 4px;
     }
 
@@ -2442,9 +2383,10 @@ body {
         }
 
 /* Receptionist quick-action list */
+/* Receptionist quick-action list */
 .sidebar-quick {
-    background: #fffbeb;
-    border: 1px solid #fde68a;
+    background: var(--primary-light);
+    border: 1px solid #b2dfd5;
     padding: 14px;
     border-radius: var(--radius-lg);
     margin-bottom: 12px;
@@ -2455,7 +2397,7 @@ body {
         font-weight: 700;
         letter-spacing: 0.6px;
         text-transform: uppercase;
-        color: #b45309;
+        color: var(--primary);
         margin-bottom: 10px;
     }
 
@@ -2466,12 +2408,12 @@ body {
         padding: 8px 10px;
         background: white;
         border-radius: 6px;
-        color: #0f172a;
+        color: var(--navy);
         text-decoration: none;
         font-size: 12px;
         font-weight: 600;
         margin-bottom: 6px;
-        border: 1px solid #fde68a;
+        border: 1px solid #b2dfd5;
     }
 
         .sidebar-quick a:last-child {
@@ -2479,19 +2421,19 @@ body {
         }
 
         .sidebar-quick a:hover {
-            background: #fef3c7;
+            background: #d1f2f2;
         }
 
         .sidebar-quick a svg {
             width: 14px;
             height: 14px;
-            color: #b45309;
+            color: var(--primary);
         }
 
 /* Queue counter card */
 .sidebar-queue {
-    background: #fef3c7;
-    border: 1px solid #fde68a;
+    background: var(--primary-light);
+    border: 1px solid #b2dfd5;
     padding: 14px 16px;
     border-radius: var(--radius-lg);
     margin-bottom: 12px;
@@ -2501,7 +2443,7 @@ body {
 }
 
     .sidebar-queue .queue-count {
-        background: #d97706;
+        background: var(--primary);
         color: white;
         font-size: 18px;
         font-weight: 700;
@@ -2517,13 +2459,13 @@ body {
     .sidebar-queue .queue-info h5 {
         font-size: 12px;
         font-weight: 700;
-        color: #0f172a;
+        color: var(--navy);
         margin-bottom: 2px;
     }
 
     .sidebar-queue .queue-info p {
         font-size: 11px;
-        color: #b45309;
+        color: var(--primary);
     }
 
 /* =========================================
@@ -2565,7 +2507,7 @@ body {
     gap: 8px;
     font-size: 13px;
     font-weight: 600;
-    color: #0f172a;
+    color: var(--navy);
     margin-bottom: 12px;
     margin-top: 8px;
 }
@@ -2616,7 +2558,7 @@ body {
     .role-card h4 {
         font-size: 14px;
         font-weight: 700;
-        color: #0f172a;
+        color: var(--navy);
         margin-bottom: 4px;
     }
 
@@ -2689,7 +2631,7 @@ body {
 
     .notification-title strong {
         font-size: 14px;
-        color: #0f172a;
+        color: var(--navy);
     }
 
 .notification-body p {
@@ -2733,7 +2675,7 @@ body {
     }
 
     #audit-logs-page .period-banner {
-        background: #e6f3f0;
+        background: var(--primary-light);
         border-radius: var(--radius-md);
         padding: 16px 24px;
         margin-bottom: 24px;
@@ -2744,14 +2686,14 @@ body {
 
         #audit-logs-page .period-banner p {
             font-size: 12px;
-            color: #0d7a65;
+            color: var(--primary);
             font-weight: 500;
             margin-bottom: 4px;
         }
 
         #audit-logs-page .period-banner h4 {
             font-size: 15px;
-            color: #0f172a;
+            color: var(--navy);
         }
 
         #audit-logs-page .period-banner button {
@@ -2806,7 +2748,7 @@ body {
 
     .modal-header h3 {
         font-size: 17px;
-        color: #0f172a;
+        color: var(--navy);
     }
 
 .modal-close {
@@ -2913,7 +2855,7 @@ body {
     position: fixed;
     bottom: 24px;
     right: 24px;
-    background: #0f172a;
+    background: var(--navy);
     color: white;
     padding: 12px 20px;
     border-radius: var(--radius-md);

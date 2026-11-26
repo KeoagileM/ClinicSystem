@@ -656,6 +656,7 @@ namespace Clinic360.Services
             using var connection = new SqlConnection(_connectionString);
             connection.Open();
 
+            // We filter by today's date AND ensure the status is strictly 'CheckedIn'
             string sql = @"
                 SELECT p.PatientId, a.AppointmentId, p.PatientNumber, p.PhoneNumber, p.DateOfBirth, p.Allergies, u.Email
                 FROM Appointments a
@@ -680,7 +681,7 @@ namespace Clinic360.Services
                 list.Add(new Clinic360.ViewModels.PatientViewModel
                 {
                     PatientId = Convert.ToInt32(reader["PatientId"]),
-                    AppointmentId = Convert.ToInt32(reader["AppointmentId"]), // <-- ADD THIS
+                    AppointmentId = Convert.ToInt32(reader["AppointmentId"]),
                     PatientNumber = reader["PatientNumber"].ToString()!,
                     FullName = fullName,
                     PhoneNumber = reader["PhoneNumber"] != DBNull.Value ? reader["PhoneNumber"].ToString()! : "N/A",

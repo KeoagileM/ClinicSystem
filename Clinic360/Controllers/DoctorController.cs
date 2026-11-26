@@ -34,7 +34,7 @@ namespace Clinic360.Controllers
 
             // Find the "Up Next" patient (the first patient who is CheckedIn or Confirmed)
             var upNext = todayAppointments?
-                .Where(a => a.Status == "CheckedIn" || a.Status == "Confirmed")
+                .Where(a => a.Status == "CheckedIn") // Changed from Confirmed/CheckedIn
                 .OrderBy(a => a.StartTime)
                 .FirstOrDefault();
 

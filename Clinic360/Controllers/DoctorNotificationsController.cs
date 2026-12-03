@@ -1,7 +1,7 @@
-﻿using Clinic360.Services;
+﻿using System.Security.Claims;
+using Clinic360.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 
 namespace Clinic360.Controllers
 {
@@ -15,29 +15,26 @@ namespace Clinic360.Controllers
             _dbService = dbService;
         }
 
+        private string Email => User.FindFirstValue(ClaimTypes.Email) ?? "";
+
         public IActionResult Index()
         {
-            var email = User.FindFirstValue(ClaimTypes.Email) ?? "";
-
-            // Get the inbox messages
-            var notifications = _dbService.GetNotificationsByEmail(email);
-
-            return View(notifications);
+            return View(_dbService.GetNotificationsByEmail(Email));
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         public IActionResult MarkRead(int id)
         {
-            _dbService.MarkNotificationAsRead(id);
-            return RedirectToAction("Index");
+            // Only succeeds if the notification belongs to the logged-in doctor.
+            _dbService.MarkNotificationAsRead(id, Email);
+            return RedirectToAction(nameof(Index));
         }
 
-        [HttpPost]
+        [HttpPost, ValidateAntiForgeryToken]
         public IActionResult MarkAllRead()
         {
-            var email = User.FindFirstValue(ClaimTypes.Email) ?? "";
-            _dbService.MarkAllNotificationsAsReadByEmail(email);
-            return RedirectToAction("Index");
+            _dbService.MarkAllNotificationsAsReadByEmail(Email);
+            return RedirectToAction(nameof(Index));
         }
     }
 }

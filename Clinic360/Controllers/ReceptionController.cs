@@ -17,16 +17,14 @@ namespace Clinic360.Controllers
 
         public IActionResult Overview()
         {
-            // 1. Get the logged-in user's email
             var email = User.FindFirstValue(ClaimTypes.Email) ?? "";
+            var hour = DateTime.Now.Hour;
 
-            // 2. Fetch the display name
             ViewBag.UserName = _dbService.GetUserDisplayName(email);
+            ViewBag.Greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+            ViewBag.NewPatients = _dbService.CountPatientsRegisteredOn(DateTime.Today);
 
-            // 3. Get today's appointments
-            var todayAppointments = _dbService.GetAppointmentsByDate(DateTime.Today);
-
-            return View(todayAppointments);
+            return View(_dbService.GetAppointmentsByDate(DateTime.Today));
         }
     }
 }

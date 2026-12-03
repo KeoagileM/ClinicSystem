@@ -1,4 +1,6 @@
-﻿namespace Clinic360.ViewModels
+﻿using System;
+
+namespace Clinic360.ViewModels
 {
     public class NotificationViewModel
     {
@@ -18,10 +20,13 @@
             get
             {
                 var span = DateTimeOffset.UtcNow - CreatedAt;
-                if (span.TotalMinutes < 60) return $"{(int)span.TotalMinutes} minutes ago";
-                if (span.TotalHours < 24) return $"{(int)span.TotalHours} hours ago";
-                return $"{(int)span.TotalDays} days ago";
+                if (span.TotalMinutes < 1) return "just now";
+                if (span.TotalMinutes < 60) return Ago((int)span.TotalMinutes, "minute");
+                if (span.TotalHours < 24) return Ago((int)span.TotalHours, "hour");
+                return Ago((int)span.TotalDays, "day");
             }
         }
+
+        private static string Ago(int value, string unit) => $"{value} {unit}{(value == 1 ? "" : "s")} ago";
     }
 }

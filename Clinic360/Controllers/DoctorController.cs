@@ -1,7 +1,8 @@
-﻿using Clinic360.Services;
+﻿using System.Security.Claims;
+using Clinic360.Services;
+using Clinic360.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 
 namespace Clinic360.Controllers
 {
@@ -18,33 +19,32 @@ namespace Clinic360.Controllers
         public IActionResult Overview()
         {
             var email = User.FindFirstValue(ClaimTypes.Email) ?? "";
-            var doctorName = User.FindFirstValue(ClaimTypes.Name) ?? "Doctor";
+            var summary = _dbService.GetDoctorLayoutSummary(email);
 
-            // Clean up the name for display (e.g., "dr.maya" -> "Dr. Maya")
-            var displayName = email.Split('@')[0].Replace("dr.", "");
-            displayName = "Dr. " + char.ToUpper(displayName[0]) + displayName.Substring(1);
+            var today = _dbService.GetAppointmentsByDoctorEmail(email, DateTime.Today)
+                        ?? new List<AppointmentViewModel>();
 
-            // Fetch today's appointments for this doctor
-            var todayAppointments = _dbService.GetAppointmentsByDoctorEmail(email, DateTime.Today);
+            // Cancelled / no-show appointments don't count towards the day's workload.
+            var active = today.Where(a => AppointmentStatus.CountsTowardsWorkload(a.Status)).ToList();
+            var total = active.Count;
+            var completed = active.Count(a => a.Status == AppointmentStatus.Completed);
 
-            // Calculate Stats
-            var total = todayAppointments?.Count ?? 0;
-            var completed = todayAppointments?.Count(a => a.Status == "Completed") ?? 0;
-            var remaining = total - completed;
-
-            // Find the "Up Next" patient (the first patient who is CheckedIn or Confirmed)
-            var upNext = todayAppointments?
-                .Where(a => a.Status == "CheckedIn") // Changed from Confirmed/CheckedIn
+            var upNext = active
+                .Where(a => a.Status == AppointmentStatus.CheckedIn || a.Status == AppointmentStatus.InProgress)
                 .OrderBy(a => a.StartTime)
                 .FirstOrDefault();
 
-            ViewBag.DoctorName = displayName;
+            var hour = DateTime.Now.Hour;
+            ViewBag.Greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+            ViewBag.DoctorName = summary.DisplayName;
             ViewBag.Total = total;
             ViewBag.Completed = completed;
-            ViewBag.Remaining = remaining;
+            ViewBag.Remaining = total - completed;
+            ViewBag.CheckedIn = active.Count(a => a.Status == AppointmentStatus.CheckedIn);
+            ViewBag.Unread = summary.Unread;
             ViewBag.UpNext = upNext;
 
-            return View(todayAppointments ?? new List<Clinic360.ViewModels.AppointmentViewModel>());
+            return View(today);
         }
     }
 }

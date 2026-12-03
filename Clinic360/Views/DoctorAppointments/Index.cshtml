@@ -3,19 +3,31 @@
     ViewData["Title"] = "My Appointments";
     Layout = "_DoctorLayout";
 
-    var startHour = 8;
-    var endHour = 18;
+    const int startHour = 8;
+    const int endHour = 18;
 
     var selectedDate = ViewBag.SelectedDate != null ? (DateTime)ViewBag.SelectedDate : DateTime.Today;
-    var prevDate = selectedDate.AddDays(-1).ToString("yyyy-MM-dd");
-    var nextDate = selectedDate.AddDays(1).ToString("yyyy-MM-dd");
+    var isCalendar = (ViewBag.View as string) == "calendar";
+    var weekly = (ViewBag.WeeklyAppointments as List<Clinic360.ViewModels.AppointmentViewModel>)
+                 ?? new List<Clinic360.ViewModels.AppointmentViewModel>();
+
+    // Navigation: one day in list view, one week in calendar view.
+    var step = isCalendar ? 7 : 1;
+    var currentView = isCalendar ? "calendar" : "list";
+    var otherView = isCalendar ? "list" : "calendar";
+    string Fmt(DateTime d) => d.ToString("yyyy-MM-dd");
 
     var startOfWeek = selectedDate.AddDays(-1 * ((7 + (selectedDate.DayOfWeek - DayOfWeek.Monday)) % 7));
+    var endOfWeek = startOfWeek.AddDays(6);
 
     var firstOfMonth = new DateTime(selectedDate.Year, selectedDate.Month, 1);
     int daysInMonth = DateTime.DaysInMonth(selectedDate.Year, selectedDate.Month);
     int startDayOfWeek = (int)firstOfMonth.DayOfWeek;
     startDayOfWeek = startDayOfWeek == 0 ? 6 : startDayOfWeek - 1;
+
+    var navLabel = isCalendar
+        ? $"{startOfWeek:dd MMM} – {endOfWeek:dd MMM yyyy}"
+        : selectedDate.ToString("dddd, dd MMMM yyyy");
 }
 
 <div id="appointments-page">
@@ -23,198 +35,177 @@
         <div>
             <p class="nav-title" style="margin-bottom: 8px;">MY SCHEDULE</p>
             <h1>Appointments</h1>
-            <p>Your assigned patients for today.</p>
+            <p>@(isCalendar ? "Your assigned patients for the week." : $"Your assigned patients for {selectedDate:dddd, dd MMMM}.")</p>
         </div>
     </div>
 
     <div class="page-controls">
         <div class="date-nav" id="date-nav-container">
-            <a href="@Url.Action("Index", new { date = prevDate })" class="btn-secondary" style="text-decoration:none; padding: 10px 16px;">&lsaquo;</a>
-            <button class="btn-secondary date-btn">@selectedDate.ToString("dddd, dd MMMM yyyy")</button>
-            <a href="@Url.Action("Index", new { date = nextDate })" class="btn-secondary" style="text-decoration:none; padding: 10px 16px;">&rsaquo;</a>
+            <a asp-action="Index" asp-route-date="@Fmt(selectedDate.AddDays(-step))" asp-route-view="@currentView"
+               class="btn-secondary" style="text-decoration:none; padding: 10px 16px;" aria-label="Previous">&lsaquo;</a>
+            <a asp-action="Index" asp-route-date="@Fmt(DateTime.Today)" asp-route-view="@currentView"
+               class="btn-secondary date-btn" style="text-decoration:none;" title="Jump to today">@navLabel</a>
+            <a asp-action="Index" asp-route-date="@Fmt(selectedDate.AddDays(step))" asp-route-view="@currentView"
+               class="btn-secondary" style="text-decoration:none; padding: 10px 16px;" aria-label="Next">&rsaquo;</a>
         </div>
         <div style="display: flex; gap: 12px; margin-left: auto;">
-            <button class="btn-secondary" id="toggle-view-btn" onclick="toggleView()">
-                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                View schedule
-            </button>
+            @* A plain link, so the chosen view survives navigation and no script is needed *@
+            <a asp-action="Index" asp-route-date="@Fmt(selectedDate)" asp-route-view="@otherView"
+               class="btn-secondary" style="text-decoration:none;">
+                @if (isCalendar)
+                {
+                    <span>List view</span>
+                }
+                else
+                {
+                    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    <span>View schedule</span>
+                }
+            </a>
         </div>
     </div>
 
-    <!-- LIST VIEW -->
-    <div id="list-view">
-        <div class="stat-row">
-            <div class="stat-box"><p>My appointments</p><h3>@(Model?.Count ?? 0)</h3></div>
-            <div class="stat-box"><p>Checked in</p><h3>@(Model?.Count(a => a.Status == "CheckedIn") ?? 0)</h3></div>
-            <div class="stat-box"><p>Completed</p><h3>@(Model?.Count(a => a.Status == "Completed") ?? 0)</h3></div>
-            <div class="stat-box"><p>Cancelled</p><h3>@(Model?.Count(a => a.Status == "Cancelled") ?? 0)</h3></div>
-        </div>
+    @if (!isCalendar)
+    {
+        <!-- LIST VIEW -->
+        <div id="list-view">
+            <div class="stat-row">
+                <div class="stat-box"><p>My appointments</p><h3>@(Model?.Count ?? 0)</h3></div>
+                <div class="stat-box"><p>Checked in</p><h3>@(Model?.Count(a => a.Status == "CheckedIn") ?? 0)</h3></div>
+                <div class="stat-box"><p>Completed</p><h3>@(Model?.Count(a => a.Status == "Completed") ?? 0)</h3></div>
+                <div class="stat-box"><p>Cancelled</p><h3>@(Model?.Count(a => a.Status == "Cancelled" || a.Status == "NoShow") ?? 0)</h3></div>
+            </div>
 
-        <div class="table-container">
-            <h3>My Schedule</h3>
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th style="width: 10%;">TIME</th>
-                        <th style="width: 35%;">PATIENT</th>
-                        <th style="width: 25%;">APPOINTMENT</th>
-                        <th style="width: 30%;">STATUS</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (Model == null || !Model.Any())
-                    {
+            <div class="table-container">
+                <h3>My Schedule</h3>
+                <table class="data-table">
+                    <thead>
                         <tr>
-                            <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 32px;">
-                                No appointments scheduled for this day.
-                            </td>
+                            <th style="width: 10%;">TIME</th>
+                            <th style="width: 35%;">PATIENT</th>
+                            <th style="width: 25%;">APPOINTMENT</th>
+                            <th style="width: 30%;">STATUS</th>
                         </tr>
-                    }
-                    else
-                    {
-                        @foreach (var appt in Model)
+                    </thead>
+                    <tbody>
+                        @if (Model == null || !Model.Any())
                         {
                             <tr>
-                                <td>@appt.StartTime.ToString("HH:mm")</td>
-                                <td>
-                                    <div class="patient-cell">
-                                        <span class="avatar-sm @appt.AvatarColorClass">@appt.AvatarInitials</span>
-                                        <div class="patient-info">
-                                            <span class="name">@appt.PatientName</span>
-                                            <span class="id">@appt.PatientNumber</span>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td>@appt.Reason</td>
-                                <td>
-                                    @switch (appt.Status)
-                                    {
-                                        case "Completed":
-                                            <span class="badge success">✓ Completed</span>
-                                            break;
-                                        case "InProgress":
-                                            <span class="badge info">~ In progress</span>
-                                            break;
-                                        case "CheckedIn":
-                                            <span class="badge warning">⏱ Checked in</span>
-                                            break;
-                                        case "Cancelled":
-                                            <span class="badge" style="background:#fee2e2; color:#dc2626;">✕ Cancelled</span>
-                                            break;
-                                        default:
-                                            <span class="badge info">○ Confirmed</span>
-                                            break;
-                                    }
+                                <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 32px;">
+                                    No appointments scheduled for this day.
                                 </td>
                             </tr>
                         }
-                    }
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <!-- CALENDAR VIEW -->
-    <div id="calendar-view" style="display: none;">
-        <div class="calendar-layout">
-            <div class="calendar-sidebar">
-                <div class="mini-calendar-header">
-                    <span>@selectedDate.ToString("MMMM yyyy")</span>
-                    <span style="color: var(--text-muted); font-size: 12px;">&lsaquo; &rsaquo;</span>
-                </div>
-                <div class="mini-calendar-grid">
-                    <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
-
-                    @for (int i = 0; i < startDayOfWeek; i++)
-                    {
-                        <span></span>
-                    }
-
-                    @for (int day = 1; day <= daysInMonth; day++)
-                    {
-                        var isToday = (day == selectedDate.Day);
-                        <span class="@(isToday ? "active" : "")">@day</span>
-                    }
-                </div>
-
-                <div class="calendar-stats" style="margin-top: 24px;">
-                    <div><h4>@(Model?.Count ?? 0)</h4><p>my appointments</p></div>
-                </div>
+                        else
+                        {
+                            @foreach (var appt in Model)
+                            {
+                                <tr>
+                                    <td>@appt.StartTime.ToString("HH:mm")</td>
+                                    <td>
+                                        <div class="patient-cell">
+                                            <span class="avatar-sm @appt.AvatarColorClass">@appt.AvatarInitials</span>
+                                            <div class="patient-info">
+                                                <span class="name">@appt.PatientName</span>
+                                                <span class="id">@appt.PatientNumber</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>@appt.Reason</td>
+                                    <td><partial name="_StatusBadge" model="appt.Status" /></td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
             </div>
+        </div>
+    }
+    else
+    {
+        <!-- CALENDAR VIEW -->
+        <div id="calendar-view">
+            <div class="calendar-layout">
+                <div class="calendar-sidebar">
+                    <div class="mini-calendar-header">
+                        <span>@selectedDate.ToString("MMMM yyyy")</span>
+                        <span style="font-size: 14px;">
+                            <a asp-action="Index" asp-route-date="@Fmt(selectedDate.AddMonths(-1))" asp-route-view="calendar" style="text-decoration:none; color: var(--text-muted);" aria-label="Previous month">&lsaquo;</a>
+                            <a asp-action="Index" asp-route-date="@Fmt(selectedDate.AddMonths(1))" asp-route-view="calendar" style="text-decoration:none; color: var(--text-muted); margin-left: 8px;" aria-label="Next month">&rsaquo;</a>
+                        </span>
+                    </div>
+                    <div class="mini-calendar-grid">
+                        <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
 
-            <div class="calendar-main">
-                <div class="calendar-grid">
-                    <div class="cal-header" style="border-left: none;"></div>
+                        @for (int i = 0; i < startDayOfWeek; i++)
+                        {
+                            <span></span>
+                        }
 
-                    @for (int i = 0; i < 7; i++)
-                    {
-                        var currentDay = startOfWeek.AddDays(i);
-                        var isToday = (currentDay.Date == selectedDate.Date);
+                        @for (int day = 1; day <= daysInMonth; day++)
+                        {
+                            var dayDate = new DateTime(selectedDate.Year, selectedDate.Month, day);
+                            <span class="@(day == selectedDate.Day ? "active" : "")">
+                                <a asp-action="Index" asp-route-date="@Fmt(dayDate)" asp-route-view="calendar"
+                                   style="color: inherit; text-decoration: none; display: block;">@day</a>
+                            </span>
+                        }
+                    </div>
 
-                        <div class="cal-header @(isToday ? "active" : "")">
-                            @currentDay.ToString("ddd").ToUpper() <br>
-                            <span>@currentDay.Day</span>
-                        </div>
-                    }
+                    <div class="calendar-stats" style="margin-top: 24px;">
+                        <div><h4>@weekly.Count</h4><p>appointments this week</p></div>
+                    </div>
+                </div>
 
-                    @for (int hour = startHour; hour <= endHour; hour++)
-                    {
-                        var timeString = $"{hour:D2}:00";
-                        <div class="cal-time">@timeString</div>
+                <div class="calendar-main">
+                    <div class="calendar-grid">
+                        <div class="cal-header" style="border-left: none;"></div>
 
                         @for (int i = 0; i < 7; i++)
                         {
-                            var currentDayDate = startOfWeek.AddDays(i);
+                            var currentDay = startOfWeek.AddDays(i);
+                            var isSelected = currentDay.Date == selectedDate.Date;
 
-                            <!-- Read-only slot (no onclick) -->
-                            <div class="cal-slot">
-                                @if (ViewBag.WeeklyAppointments != null)
-                                {
-                                    foreach (var appt in ((List<Clinic360.ViewModels.AppointmentViewModel>)ViewBag.WeeklyAppointments)
-                                    .Where(a => a.StartTime.Date == currentDayDate.Date && a.StartTime.Hour == hour)
-                                    .OrderBy(a => a.StartTime))
+                            <div class="cal-header @(isSelected ? "active" : "")">
+                                @currentDay.ToString("ddd").ToUpper() <br>
+                                <span>@currentDay.Day</span>
+                            </div>
+                        }
+
+                        @for (int hour = startHour; hour <= endHour; hour++)
+                        {
+                            <div class="cal-time">@($"{hour:D2}:00")</div>
+
+                            @for (int i = 0; i < 7; i++)
+                            {
+                                var currentDayDate = startOfWeek.AddDays(i);
+
+                                <!-- Read-only slot -->
+                                <div class="cal-slot">
+                                    @foreach (var appt in weekly
+                                                            .Where(a => a.StartTime.Date == currentDayDate.Date && a.StartTime.Hour == hour)
+                                                            .OrderBy(a => a.StartTime))
                                     {
                                         var topPosition = appt.StartTime.Minute * 2.5;
-                                        var eventHeight = 75;
+                                        var cancelled = appt.Status == "Cancelled" || appt.Status == "NoShow";
 
                                         <div class="event"
-                                             style="top: @(topPosition)px; height: @(eventHeight)px;
+                                             title="@appt.PatientName — @appt.Status"
+                                             style="top: @(topPosition)px; height: 75px;
                                                                     background-color: @(appt.ColorHex)20;
                                                                     border-left: 3px solid @appt.ColorHex;
-                                                                    color: #0f172a;">
+                                                                    color: #0f172a;
+                                                                    @(cancelled ? "opacity:.5; text-decoration: line-through;" : "")">
                                             <strong>@appt.StartTime.ToString("HH:mm") - @appt.PatientName</strong>
                                             <span>@appt.Reason</span>
                                         </div>
                                     }
-                                }
-                            </div>
+                                </div>
+                            }
                         }
-                    }
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+    }
 </div>
-
-@section Scripts {
-    <script>
-        function toggleView() {
-            var listView = document.getElementById('list-view');
-            var calendarView = document.getElementById('calendar-view');
-            var btn = document.getElementById('toggle-view-btn');
-            var dateNav = document.getElementById('date-nav-container');
-
-            if (listView.style.display === 'none') {
-                listView.style.display = 'block';
-                calendarView.style.display = 'none';
-                dateNav.style.display = 'flex';
-                btn.innerHTML = '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>View schedule';
-            } else {
-                listView.style.display = 'none';
-                calendarView.style.display = 'block';
-                dateNav.style.display = 'none';
-                btn.innerHTML = 'List &#9662;';
-            }
-        }
-    </script>
-}

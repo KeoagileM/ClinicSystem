@@ -1,40 +1,135 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+/* =========================================================
+   PULSEPOINT / CLINIC360 — STYLESHEET
+   Sections:
+     1. Design tokens
+     2. Base & accessibility
+     3. Global layout (sidebar, topbar, buttons, tables, badges)
+     4. Page styles (dashboards, appointments, patients, clinical, reports, staff, settings)
+     5. Auth pages
+     6. Role sidebars & extras
+     7. Notifications, audit log, modals, menus, toast
+     8. Shared utilities (alerts, empty states, prescription rows)
+     9. Responsive
+    10. Print
+   NOTE: Inter is loaded by <link> in each layout. Do NOT @import it here
+         (an @import blocks rendering and downloads the font twice).
+   ========================================================= */
 
+/* =========================================
+   1. DESIGN TOKENS
+   ========================================= */
 :root {
-    /* PULSEPOINT BRAND COLORS */
-    --primary: #0da5a5; /* Teal */
-    --primary-light: #e6f7f7; /* Light Teal */
-    --navy: #0a193e; /* Navy Blue */
-
+    /* Brand */
+    --primary: #0da5a5;
+    --primary-dark: #0b8585;
+    --primary-light: #e6f7f7;
+    --primary-border: #b2dfd5;
+    --navy: #0a193e;
+    /* Surfaces & text */
     --bg-body: #f8f9fa;
     --bg-card: #ffffff;
+    --surface-subtle: #f8fafc;
     --text-main: #1e293b;
     --text-muted: #64748b;
+    --text-faint: #94a3b8;
     --border: #e2e8f0;
+    --border-subtle: #f1f5f9;
+    /* Semantic colours (used by badges, alerts, avatars, icons) */
+    --success: #16a34a;
+    --success-bg: #dcfce7;
+    --warning: #d97706;
+    --warning-bg: #fef3c7;
+    --danger: #dc2626;
+    --danger-bg: #fee2e2;
+    --info: #0284c7;
+    --info-bg: #e0f2fe;
+    --purple: #9333ea;
+    --purple-bg: #f3e8ff;
+    --slate: #475569;
+    --slate-bg: #e2e8f0;
+    /* Layout */
     --sidebar-width: 260px;
     --topbar-height: 72px;
     --radius-md: 8px;
     --radius-lg: 12px;
-}
-
-* {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    font-family: 'Inter', sans-serif;
-}
-
-body {
-    background-color: var(--bg-body);
-    color: var(--text-main);
-    display: flex;
-    min-height: 100vh;
+    /* Elevation & focus */
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.1);
+    --focus-ring: 0 0 0 3px rgba(13, 165, 165, 0.18);
+    --transition: 0.2s ease;
 }
 
 /* =========================================
-   GLOBAL LAYOUT (Sidebar, Topbar, Buttons)
+   2. BASE & ACCESSIBILITY
+   ========================================= */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--bg-body);
+    color: var(--text-main);
+    line-height: 1.5;
+    display: flex;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Form controls don't inherit fonts by default */
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
+}
+
+img,
+svg {
+    max-width: 100%;
+}
+
+/* Visible keyboard focus everywhere (mouse clicks don't trigger it) */
+:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}
+
+/* =========================================
+   3. GLOBAL LAYOUT
    ========================================= */
 
+/* ---- Sidebar ---- */
 .sidebar {
     width: var(--sidebar-width);
     background: var(--bg-card);
@@ -59,6 +154,7 @@ body {
 
 .brand-logo {
     width: 300px;
+    max-width: 100%; /* was overflowing the 260px sidebar */
     height: 60px;
     display: flex;
     align-items: center;
@@ -85,12 +181,14 @@ body {
 .nav-section {
     padding: 24px 16px;
     overflow-y: auto;
+    flex: 1;
+    min-height: 0; /* lets the nav scroll on short screens instead of pushing the footer off */
 }
 
 .nav-title {
     font-size: 11px;
     font-weight: 600;
-    color: #94a3b8;
+    color: var(--text-faint);
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin-bottom: 12px;
@@ -108,7 +206,7 @@ body {
     font-size: 14px;
     font-weight: 500;
     margin-bottom: 4px;
-    transition: all 0.2s;
+    transition: background var(--transition), color var(--transition);
 }
 
     .nav-item:hover {
@@ -144,7 +242,7 @@ body {
 }
 
 .help-box {
-    background: #f1f5f9;
+    background: var(--border-subtle);
     padding: 16px;
     border-radius: var(--radius-lg);
     margin-bottom: 16px;
@@ -181,25 +279,33 @@ body {
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: #e2e8f0;
+    background: var(--slate-bg);
     display: flex;
     align-items: center;
     justify-content: center;
     font-weight: 600;
-    color: #475569;
+    color: var(--slate);
     font-size: 13px;
+    flex-shrink: 0;
 }
 
-.user-info h4 {
-    font-size: 13px;
-    margin-bottom: 2px;
-    color: var(--navy);
+.user-info {
+    min-width: 0;
 }
 
-.user-info p {
-    font-size: 11px;
-    color: var(--text-muted);
-}
+    .user-info h4 {
+        font-size: 13px;
+        margin-bottom: 2px;
+        color: var(--navy);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .user-info p {
+        font-size: 11px;
+        color: var(--text-muted);
+    }
 
 .sidebar-logout {
     display: flex;
@@ -210,18 +316,20 @@ body {
     border-radius: 6px;
     color: var(--text-muted);
     text-decoration: none;
-    transition: all 0.2s;
+    transition: background var(--transition), color var(--transition);
     margin-left: auto;
 }
 
     .sidebar-logout:hover {
-        background: #fee2e2;
+        background: var(--danger-bg);
         color: #ef4444;
     }
 
+/* ---- Main area & topbar ---- */
 .main-content {
     margin-left: var(--sidebar-width);
     flex: 1;
+    min-width: 0; /* stops wide tables/calendars from stretching the page */
     display: flex;
     flex-direction: column;
 }
@@ -246,6 +354,7 @@ body {
     padding: 8px 16px;
     border-radius: var(--radius-md);
     width: 400px;
+    max-width: 100%;
 }
 
     .search-bar input {
@@ -255,6 +364,10 @@ body {
         margin-left: 12px;
         width: 100%;
         font-size: 14px;
+    }
+
+    .search-bar:focus-within {
+        box-shadow: var(--focus-ring);
     }
 
     .search-bar kbd {
@@ -272,10 +385,22 @@ body {
     gap: 24px;
 }
 
-.notification-icon {
+/* Topbar bell (scoped: the notification list icon below is a different element) */
+.topbar .notification-icon {
     position: relative;
     cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    transition: background var(--transition);
 }
+
+    .topbar .notification-icon:hover {
+        background: var(--bg-body);
+    }
 
 .notification-dot {
     position: absolute;
@@ -301,14 +426,13 @@ body {
         font-size: 14px;
     }
 
-/* Role Switcher (Demo) */
+/* Role switcher (demo) */
 .role-switcher select {
     background: var(--bg-body);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     padding: 8px 12px;
     font-size: 13px;
-    font-family: inherit;
     color: var(--text-main);
     cursor: pointer;
     outline: none;
@@ -316,51 +440,99 @@ body {
 
     .role-switcher select:focus {
         border-color: var(--primary);
+        box-shadow: var(--focus-ring);
     }
+
+/* ---- Buttons ---- */
+.btn-primary,
+.btn-secondary,
+.btn-danger {
+    padding: 10px 20px;
+    border-radius: var(--radius-md);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+    display: inline-flex; /* works for <a> and <button>, and still lays out inside flex rows */
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background var(--transition), border-color var(--transition), box-shadow var(--transition);
+}
 
 .btn-primary {
     background: var(--primary);
     color: white;
     border: none;
-    padding: 10px 20px;
-    border-radius: var(--radius-md);
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
 }
 
     .btn-primary:hover {
-        background: #0b8585;
+        background: var(--primary-dark);
     }
 
 .btn-secondary {
     background: white;
     color: var(--text-main);
     border: 1px solid var(--border);
-    padding: 10px 20px;
-    border-radius: var(--radius-md);
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
 }
 
     .btn-secondary:hover {
         background: var(--bg-body);
     }
 
-/* Shared Table & Badge Styles */
+    .btn-secondary.active {
+        background: var(--primary-light);
+        border-color: var(--primary-border);
+        color: var(--primary);
+    }
+
+.btn-danger {
+    background: var(--danger);
+    color: white;
+    border: none;
+}
+
+    .btn-danger:hover {
+        background: #b91c1c;
+    }
+
+    .btn-primary:disabled,
+    .btn-secondary:disabled,
+    .btn-danger:disabled,
+    .btn-complete:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+/* ---- Filter inputs that sit beside buttons ---- */
+input.btn-secondary,
+select.btn-secondary {
+    justify-content: flex-start;
+    cursor: text;
+    font-weight: 400;
+    max-width: 100%;
+}
+
+select.btn-secondary,
+input[type="date"].btn-secondary {
+    cursor: pointer;
+}
+
+    input.btn-secondary:hover,
+    select.btn-secondary:hover {
+        background: white;
+        border-color: var(--text-faint);
+    }
+
+/* ---- Page header, tables ---- */
 .page-header {
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 16px;
     padding: 32px 32px 24px 32px;
 }
 
@@ -368,6 +540,7 @@ body {
         font-size: 28px;
         color: var(--navy);
         margin-bottom: 8px;
+        line-height: 1.2;
     }
 
     .page-header p {
@@ -381,6 +554,7 @@ body {
     border: 1px solid var(--border);
     padding: 0 24px;
     margin: 0 32px 32px 32px;
+    overflow-x: auto; /* wide tables scroll instead of breaking the layout */
 }
 
 .table-header {
@@ -389,6 +563,8 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
 }
 
 .record-count {
@@ -399,6 +575,7 @@ body {
 .table-actions {
     display: flex;
     gap: 12px;
+    flex-wrap: wrap;
 }
 
 .data-table {
@@ -419,15 +596,28 @@ body {
 
     .data-table td {
         padding: 16px 0;
-        border-bottom: 1px solid #f1f5f9;
+        border-bottom: 1px solid var(--border-subtle);
         font-size: 14px;
         vertical-align: middle;
         color: var(--text-main);
     }
 
+        .data-table th:not(:last-child),
+        .data-table td:not(:last-child) {
+            padding-right: 16px;
+        }
+
     .data-table tr:last-child td {
         border-bottom: none;
     }
+
+    .data-table tbody tr {
+        transition: background var(--transition);
+    }
+
+        .data-table tbody tr:hover {
+            background: var(--surface-subtle);
+        }
 
 .patient-cell {
     display: flex;
@@ -462,6 +652,7 @@ body {
         color: var(--text-muted);
     }
 
+/* ---- Badges ---- */
 .badge {
     padding: 6px 12px;
     border-radius: 20px;
@@ -470,11 +661,12 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    white-space: nowrap;
 }
 
     .badge.success {
-        background: #dcfce7;
-        color: #16a34a;
+        background: var(--success-bg);
+        color: var(--success);
     }
 
     .badge.info {
@@ -483,23 +675,23 @@ body {
     }
 
     .badge.warning {
-        background: #fef3c7;
-        color: #d97706;
+        background: var(--warning-bg);
+        color: var(--warning);
     }
 
     .badge.purple {
-        background: #f3e8ff;
-        color: #9333ea;
+        background: var(--purple-bg);
+        color: var(--purple);
     }
 
     .badge.danger {
-        background: #fee2e2;
-        color: #dc2626;
+        background: var(--danger-bg);
+        color: var(--danger);
     }
 
     .badge.neutral {
-        background: #f1f5f9;
-        color: #475569;
+        background: var(--border-subtle);
+        color: var(--slate);
     }
 
 .action-arrow {
@@ -510,10 +702,10 @@ body {
 }
 
 /* =========================================
-   PAGE SPECIFIC STYLES
+   4. PAGE STYLES
    ========================================= */
 
-/* --- SHARED DASHBOARD (Admin & Receptionist) --- */
+/* ---- Shared dashboard (Admin & Receptionist) ---- */
 #overview-page,
 #reception-overview {
     padding: 32px;
@@ -542,7 +734,7 @@ body {
         align-items: flex-start;
         gap: 20px;
         position: relative;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+        box-shadow: var(--shadow-md);
     }
 
     #overview-page .stat-icon,
@@ -591,12 +783,12 @@ body {
 
         #overview-page .trend.up,
         #reception-overview .trend.up {
-            color: #16a34a;
+            color: var(--success);
         }
 
         #overview-page .trend.warning,
         #reception-overview .trend.warning {
-            color: #d97706;
+            color: var(--warning);
         }
 
         #overview-page .trend.neutral,
@@ -658,6 +850,11 @@ body {
         font-weight: 500;
     }
 
+        #overview-page .view-all:hover,
+        #reception-overview .view-all:hover {
+            text-decoration: underline;
+        }
+
     #overview-page .queue-list,
     #reception-overview .queue-list {
         display: flex;
@@ -713,7 +910,7 @@ body {
         margin-top: 16px;
     }
 
-/* --- DOCTOR DASHBOARD --- */
+/* ---- Doctor dashboard ---- */
 #doctor-dashboard {
     padding: 32px;
 }
@@ -745,13 +942,14 @@ body {
     }
 
     #doctor-dashboard .up-next-card {
-        background: var(--primary);
+        background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
         border-radius: var(--radius-lg);
         padding: 32px;
         color: white;
         display: flex;
         flex-direction: column;
         position: relative;
+        box-shadow: var(--shadow-md);
     }
 
     #doctor-dashboard .up-next-header {
@@ -783,14 +981,15 @@ body {
     #doctor-dashboard .patient-avatar {
         width: 56px;
         height: 56px;
-        background: #e0f2fe;
-        color: #0284c7;
+        background: var(--info-bg);
+        color: var(--info);
         border-radius: 12px;
         display: flex;
         align-items: center;
         justify-content: center;
         font-size: 20px;
         font-weight: 700;
+        flex-shrink: 0;
     }
 
     #doctor-dashboard .patient-details h2 {
@@ -807,6 +1006,8 @@ body {
         display: flex;
         gap: 12px;
         margin-top: auto;
+        padding-top: 16px;
+        flex-wrap: wrap;
     }
 
     #doctor-dashboard .btn-outline-white {
@@ -822,7 +1023,12 @@ body {
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        transition: background var(--transition);
     }
+
+        #doctor-dashboard .btn-outline-white:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
 
     #doctor-dashboard .btn-white {
         background: white;
@@ -838,6 +1044,15 @@ body {
         justify-content: center;
         gap: 8px;
         text-decoration: none;
+        transition: box-shadow var(--transition);
+    }
+
+        #doctor-dashboard .btn-white:hover {
+            box-shadow: var(--shadow-lg);
+        }
+
+    #doctor-dashboard .up-next-card :focus-visible {
+        outline-color: white; /* default teal outline would be invisible on the teal card */
     }
 
     #doctor-dashboard .date-card {
@@ -863,6 +1078,8 @@ body {
         display: flex;
         align-items: center;
         gap: 24px;
+        border-left: none;
+        padding-left: 0;
     }
 
     #doctor-dashboard .big-date h2 {
@@ -920,6 +1137,18 @@ body {
         gap: 16px;
         align-items: flex-start;
     }
+
+    /* The unread-messages card is a link */
+    #doctor-dashboard a.stat-card {
+        text-decoration: none;
+        color: inherit;
+        transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+        #doctor-dashboard a.stat-card:hover {
+            border-color: var(--primary-border);
+            box-shadow: var(--shadow-md);
+        }
 
     #doctor-dashboard .stat-icon {
         width: 40px;
@@ -993,6 +1222,10 @@ body {
         gap: 4px;
     }
 
+        #doctor-dashboard .view-all:hover {
+            text-decoration: underline;
+        }
+
     #doctor-dashboard .agenda-list {
         display: flex;
         flex-direction: column;
@@ -1002,7 +1235,7 @@ body {
         display: flex;
         align-items: center;
         padding: 16px 0;
-        border-bottom: 1px solid #f1f5f9;
+        border-bottom: 1px solid var(--border-subtle);
         gap: 16px;
     }
 
@@ -1012,7 +1245,7 @@ body {
         }
 
         #doctor-dashboard .agenda-item.active {
-            background: #f8fafc;
+            background: var(--surface-subtle);
             border-left: 3px solid var(--primary);
             padding-left: 13px;
             margin-left: -16px;
@@ -1025,10 +1258,12 @@ body {
         font-weight: 600;
         color: var(--navy);
         width: 40px;
+        font-variant-numeric: tabular-nums;
     }
 
     #doctor-dashboard .agenda-info {
         flex: 1;
+        min-width: 0;
         display: flex;
         flex-direction: column;
     }
@@ -1055,7 +1290,12 @@ body {
         color: var(--primary);
         font-weight: 600;
         text-decoration: none;
+        white-space: nowrap;
     }
+
+        #doctor-dashboard .open-chart:hover {
+            text-decoration: underline;
+        }
 
     #doctor-dashboard .task-list {
         display: flex;
@@ -1071,11 +1311,11 @@ body {
         border: 1px solid var(--border);
         border-radius: var(--radius-md);
         cursor: pointer;
-        transition: background 0.2s;
+        transition: background var(--transition);
     }
 
         #doctor-dashboard .task-item:hover {
-            background: #f8fafc;
+            background: var(--surface-subtle);
         }
 
     #doctor-dashboard .task-icon {
@@ -1111,7 +1351,7 @@ body {
         font-size: 16px;
     }
 
-/* --- APPOINTMENTS PAGE --- */
+/* ---- Appointments page ---- */
 #appointments-page {
     padding: 32px;
 }
@@ -1124,6 +1364,8 @@ body {
         display: flex;
         justify-content: space-between;
         align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
         margin-bottom: 24px;
     }
 
@@ -1141,27 +1383,32 @@ body {
             font-weight: 600;
         }
 
-    #appointments-page .stat-row {
+    #appointments-page .stat-row,
+    #notifications-page .stat-row {
         display: flex;
+        flex-wrap: wrap;
         gap: 24px;
         margin-bottom: 24px;
     }
 
-    #appointments-page .stat-box {
+    #appointments-page .stat-box,
+    #notifications-page .stat-box {
         background: white;
         border: 1px solid var(--border);
         border-radius: var(--radius-lg);
         padding: 24px;
-        flex: 1;
+        flex: 1 1 160px;
     }
 
-        #appointments-page .stat-box p {
+        #appointments-page .stat-box p,
+        #notifications-page .stat-box p {
             font-size: 14px;
             color: var(--text-muted);
             margin-bottom: 12px;
         }
 
-        #appointments-page .stat-box h3 {
+        #appointments-page .stat-box h3,
+        #notifications-page .stat-box h3 {
             font-size: 28px;
             color: var(--navy);
         }
@@ -1174,8 +1421,8 @@ body {
             font-size: 16px;
             color: var(--navy);
             margin-bottom: 20px;
+            padding-top: 20px; /* replaces the old "border-top: 20px solid white" hack */
             padding-bottom: 16px;
-            border-top: 20px solid white;
         }
 
     #appointments-page .action-menu {
@@ -1193,6 +1440,7 @@ body {
 
     #appointments-page .calendar-sidebar {
         width: 280px;
+        flex-shrink: 0;
         background: white;
         padding: 24px;
         border-radius: var(--radius-lg);
@@ -1210,6 +1458,10 @@ body {
         color: var(--navy);
     }
 
+        #appointments-page .mini-calendar-header a:hover {
+            color: var(--primary) !important;
+        }
+
     #appointments-page .mini-calendar-grid {
         display: grid;
         grid-template-columns: repeat(7, 1fr);
@@ -1224,17 +1476,34 @@ body {
             padding: 6px 0;
         }
 
-            #appointments-page .mini-calendar-grid span.active {
-                background: var(--primary);
-                color: white;
-                border-radius: 50%;
-                width: 28px;
-                height: 28px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                margin: 0 auto;
+        #appointments-page .mini-calendar-grid a:hover span:not(.active) {
+            background: var(--primary-light);
+            color: var(--primary);
+            border-radius: var(--radius-md);
+        }
+
+        #appointments-page .mini-calendar-grid a {
+            text-decoration: none;
+        }
+
+            #appointments-page .mini-calendar-grid a span {
+                display: block;
             }
+
+                #appointments-page .mini-calendar-grid span.active,
+                #appointments-page .mini-calendar-grid a span.active {
+                    display: flex;
+                    background: var(--primary);
+                    color: white;
+                    border-radius: 50%;
+                    width: 28px;
+                    height: 28px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    margin: 0 auto;
+                    padding: 0;
+                }
 
     #appointments-page .doctor-filters {
         display: flex;
@@ -1282,6 +1551,7 @@ body {
 
     #appointments-page .calendar-main {
         flex: 1;
+        min-width: 0;
         background: white;
         border-radius: var(--radius-lg);
         border: 1px solid var(--border);
@@ -1291,7 +1561,8 @@ body {
     #appointments-page .calendar-grid {
         display: grid;
         grid-template-columns: 80px repeat(7, minmax(120px, 1fr));
-        grid-auto-rows: 150px;
+        grid-template-rows: 72px; /* day names row */
+        grid-auto-rows: 150px; /* one row per hour */
         min-width: 900px;
     }
 
@@ -1333,8 +1604,6 @@ body {
         color: var(--text-muted);
         border-bottom: 1px solid var(--border);
         border-right: 1px solid var(--border);
-        position: relative;
-        top: -8px;
         background: white;
         display: flex;
         justify-content: flex-end;
@@ -1358,11 +1627,17 @@ body {
         font-size: 11px;
         border-left: 3px solid;
         cursor: pointer;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        box-shadow: var(--shadow-sm);
         z-index: 5;
         overflow: hidden;
         text-overflow: ellipsis;
+        transition: box-shadow var(--transition);
     }
+
+        #appointments-page .event:hover {
+            box-shadow: var(--shadow-lg);
+            z-index: 6;
+        }
 
         #appointments-page .event strong {
             display: block;
@@ -1372,10 +1647,10 @@ body {
 
         #appointments-page .event span {
             display: block;
-            color: #475569;
+            color: var(--slate);
         }
 
-/* --- PATIENTS PAGE --- */
+/* ---- Patients page ---- */
 #patients-page {
     padding: 32px;
 }
@@ -1388,7 +1663,7 @@ body {
         margin: 0;
     }
 
-/* --- CLINICAL RECORDS PAGE (Doctor) --- */
+/* ---- Clinical records page (doctor) ---- */
 #clinical-records-page {
     padding: 32px;
 }
@@ -1413,8 +1688,8 @@ body {
         }
 
 .authorized-badge {
-    background: #dcfce7;
-    color: #16a34a;
+    background: var(--success-bg);
+    color: var(--success);
     padding: 6px 12px;
     border-radius: 20px;
     font-size: 12px;
@@ -1422,6 +1697,7 @@ body {
     display: flex;
     align-items: center;
     gap: 6px;
+    white-space: nowrap;
 }
 
 .consultation-layout {
@@ -1463,20 +1739,25 @@ body {
     border-radius: var(--radius-md);
     cursor: pointer;
     border: 1px solid transparent;
-    transition: all 0.2s;
+    transition: background var(--transition), border-color var(--transition);
 }
 
     .patient-list-item:hover {
         background: var(--bg-body);
     }
 
+    .patient-list-item:focus-visible {
+        outline-offset: -2px;
+    }
+
     .patient-list-item.active {
         background: var(--primary-light);
-        border-color: #b2dfd5;
+        border-color: var(--primary-border);
     }
 
     .patient-list-item .info {
         flex: 1;
+        min-width: 0;
         margin-left: 12px;
     }
 
@@ -1515,14 +1796,15 @@ body {
     .active-patient-header .avatar-lg {
         width: 56px;
         height: 56px;
-        background: #e0f2fe;
-        color: #0284c7;
+        background: var(--info-bg);
+        color: var(--info);
         border-radius: 12px;
         display: flex;
         align-items: center;
         justify-content: center;
         font-size: 20px;
         font-weight: 700;
+        flex-shrink: 0;
     }
 
     .active-patient-header .details {
@@ -1545,7 +1827,7 @@ body {
     grid-template-columns: repeat(4, 1fr);
     gap: 16px;
     padding: 16px 24px;
-    background: #f8fafc;
+    background: var(--surface-subtle);
     border-bottom: 1px solid var(--border);
 }
 
@@ -1562,10 +1844,11 @@ body {
     font-size: 13px;
     font-weight: 500;
     color: var(--navy);
+    overflow-wrap: anywhere;
 }
 
     .demographic-item span.warning {
-        color: #d97706;
+        color: var(--warning);
     }
 
 .consultation-form {
@@ -1597,6 +1880,7 @@ body {
     border-radius: 20px;
     font-size: 12px;
     font-weight: 600;
+    white-space: nowrap;
 }
 
 .form-group-custom {
@@ -1612,25 +1896,30 @@ body {
         color: var(--navy);
     }
 
-    .form-group-custom textarea, .form-group-custom input {
+    .form-group-custom select,
+    .form-group-custom textarea,
+    .form-group-custom input {
         width: 100%;
         padding: 14px;
         border: 1px solid var(--border);
         border-radius: var(--radius-md);
         font-size: 14px;
-        font-family: inherit;
         outline: none;
         resize: vertical;
+        transition: border-color var(--transition), box-shadow var(--transition);
     }
 
-        .form-group-custom textarea:focus, .form-group-custom input:focus {
+        .form-group-custom select:focus,
+        .form-group-custom textarea:focus,
+        .form-group-custom input:focus {
             border-color: var(--primary);
+            box-shadow: var(--focus-ring);
         }
 
 .form-footer {
     padding: 20px 24px;
     border-top: 1px solid var(--border);
-    background: #f8fafc;
+    background: var(--surface-subtle);
     display: flex;
     justify-content: flex-end;
     gap: 12px;
@@ -1648,7 +1937,12 @@ body {
     display: flex;
     align-items: center;
     gap: 8px;
+    transition: background var(--transition);
 }
+
+    .btn-complete:hover:not(:disabled) {
+        background: var(--primary-dark);
+    }
 
 .previous-consultations {
     background: white;
@@ -1695,8 +1989,8 @@ body {
     }
 
     .history-header .badge-completed {
-        background: #dcfce7;
-        color: #16a34a;
+        background: var(--success-bg);
+        color: var(--success);
         padding: 2px 8px;
         border-radius: 12px;
         font-size: 10px;
@@ -1710,11 +2004,11 @@ body {
 }
 
 .history-details {
-    background: #f8fafc;
+    background: var(--surface-subtle);
     border-radius: 8px;
     padding: 12px;
     font-size: 12px;
-    color: #475569;
+    color: var(--slate);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1728,7 +2022,7 @@ body {
         margin-bottom: 2px;
     }
 
-/* --- REPORTS PAGE --- */
+/* ---- Reports page ---- */
 #reports-page {
     padding: 32px;
 }
@@ -1745,6 +2039,8 @@ body {
         display: flex;
         justify-content: space-between;
         align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
     }
 
         #reports-page .period-banner p {
@@ -1770,7 +2066,7 @@ body {
             display: flex;
             align-items: center;
             gap: 8px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            box-shadow: var(--shadow-sm);
         }
 
     #reports-page .charts-grid {
@@ -1785,6 +2081,7 @@ body {
         border: 1px solid var(--border);
         border-radius: var(--radius-lg);
         padding: 24px;
+        min-width: 0;
     }
 
     #reports-page .chart-header {
@@ -1806,8 +2103,8 @@ body {
         }
 
     #reports-page .badge-green {
-        background: #dcfce7;
-        color: #16a34a;
+        background: var(--success-bg);
+        color: var(--success);
         padding: 4px 8px;
         border-radius: 12px;
         font-size: 12px;
@@ -1868,7 +2165,7 @@ body {
     #reports-page .progress-bg {
         flex: 1;
         height: 8px;
-        background: #f1f5f9;
+        background: var(--border-subtle);
         border-radius: 4px;
         overflow: hidden;
     }
@@ -1886,7 +2183,7 @@ body {
         color: var(--navy);
     }
 
-/* --- STAFF PAGE --- */
+/* ---- Staff page ---- */
 #staff-page {
     padding: 32px;
 }
@@ -1899,7 +2196,7 @@ body {
         margin: 0;
     }
 
-/* --- SETTINGS PAGE --- */
+/* ---- Settings page ---- */
 #settings-page {
     padding: 32px;
 }
@@ -1915,6 +2212,7 @@ body {
 
     #settings-page .settings-nav {
         width: 260px;
+        flex-shrink: 0;
         background: white;
         border-radius: var(--radius-lg);
         padding: 12px;
@@ -1933,7 +2231,13 @@ body {
         font-size: 14px;
         font-weight: 500;
         margin-bottom: 4px;
+        transition: background var(--transition), color var(--transition);
     }
+
+        #settings-page .settings-nav-item:hover {
+            background: var(--bg-body);
+            color: var(--text-main);
+        }
 
         #settings-page .settings-nav-item.active {
             background: var(--primary-light);
@@ -1949,6 +2253,7 @@ body {
 
     #settings-page .settings-content {
         flex: 1;
+        min-width: 0;
         background: white;
         border-radius: var(--radius-lg);
         border: 1px solid var(--border);
@@ -1991,30 +2296,195 @@ body {
             color: var(--navy);
         }
 
-        #settings-page .form-group input, #settings-page .form-group textarea {
+        #settings-page .form-group input,
+        #settings-page .form-group textarea {
             padding: 12px 16px;
             border: 1px solid var(--border);
             border-radius: var(--radius-md);
             font-size: 14px;
-            font-family: inherit;
             outline: none;
             color: var(--navy);
-            background: #f8fafc;
+            background: var(--surface-subtle);
+            transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
         }
 
-            #settings-page .form-group input:focus, #settings-page .form-group textarea:focus {
+            #settings-page .form-group input:focus,
+            #settings-page .form-group textarea:focus {
                 border-color: var(--primary);
                 background: white;
+                box-shadow: var(--focus-ring);
             }
 
     #settings-page .full-width {
         grid-column: span 2;
     }
 
-/* =========================================
-   AUTHENTICATION PAGES
-   ========================================= */
+/* ---- Admin pages ---- */
+.hero-banner {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--primary) 100%);
+    border-radius: var(--radius-lg);
+    padding: 40px;
+    color: white;
+    margin-bottom: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 24px;
+    box-shadow: var(--shadow-lg);
+}
 
+    .hero-banner h1 {
+        font-size: 32px;
+        margin-bottom: 12px;
+        line-height: 1.2;
+    }
+
+    .hero-banner p {
+        opacity: 0.9;
+        max-width: 500px;
+    }
+
+    .hero-banner .hero-kicker {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        margin-bottom: 8px;
+    }
+
+.hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.btn-hero {
+    padding: 12px 24px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+    .btn-hero.solid {
+        background: white;
+        color: var(--navy);
+    }
+
+#overview-page .card-header p {
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+#overview-page .agenda-list,
+#overview-page .task-list {
+    display: flex;
+    flex-direction: column;
+}
+
+#overview-page .agenda-item {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 0 12px 12px;
+    border-left: 3px solid var(--info);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+#overview-page .agenda-time {
+    width: 64px;
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+#overview-page .agenda-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+    #overview-page .agenda-info .name {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--navy);
+    }
+
+    #overview-page .agenda-info .reason {
+        font-size: 12px;
+        color: var(--text-muted);
+    }
+
+/* ---- Filter bar, paging, settings tabs ---- */
+.filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+    .filter-bar label {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+    }
+
+    .filter-bar input,
+    .filter-bar select {
+        height: 40px;
+        padding: 0 12px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        background: white;
+        font-size: 14px;
+        color: var(--text-main);
+        max-width: 240px;
+    }
+
+.pager {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 16px 0;
+}
+
+.btn-small {
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
+#settings-page .tab-content {
+    display: none;
+}
+
+    #settings-page .tab-content.active {
+        display: block;
+    }
+
+.validation-summary {
+    color: var(--danger);
+    font-size: 13px;
+    margin-bottom: 16px;
+}
+
+    .validation-summary ul {
+        list-style: none;
+    }
+
+.validation-summary-valid {
+    display: none;
+}
+
+/* =========================================
+   5. AUTHENTICATION PAGES
+   ========================================= */
 .auth-container {
     display: flex;
     min-height: 100vh;
@@ -2198,12 +2668,14 @@ body {
     .auth-input-wrapper svg {
         position: absolute;
         left: 16px;
-        color: #94a3b8;
+        color: var(--text-faint);
         width: 18px;
         height: 18px;
+        pointer-events: none;
     }
 
-    .auth-input-wrapper input, .auth-input-wrapper select {
+    .auth-input-wrapper input,
+    .auth-input-wrapper select {
         width: 100%;
         padding: 14px 16px 14px 44px;
         border: 1px solid var(--border);
@@ -2211,16 +2683,18 @@ body {
         font-size: 14px;
         color: var(--navy);
         outline: none;
-        transition: border-color 0.2s;
+        transition: border-color var(--transition), box-shadow var(--transition);
         background: white;
     }
 
-        .auth-input-wrapper input:focus, .auth-input-wrapper select:focus {
+        .auth-input-wrapper input:focus,
+        .auth-input-wrapper select:focus {
             border-color: var(--primary);
+            box-shadow: var(--focus-ring);
         }
 
         .auth-input-wrapper input::placeholder {
-            color: #94a3b8;
+            color: var(--text-faint);
         }
 
 .auth-btn {
@@ -2237,12 +2711,12 @@ body {
     justify-content: center;
     align-items: center;
     gap: 8px;
-    transition: background 0.2s;
+    transition: background var(--transition);
     margin-top: 8px;
 }
 
     .auth-btn:hover {
-        background: #0b8585;
+        background: var(--primary-dark);
     }
 
 .auth-footer {
@@ -2258,8 +2732,12 @@ body {
         text-decoration: none;
     }
 
+        .auth-footer a:hover {
+            text-decoration: underline;
+        }
+
 .demo-accounts-box {
-    background: #f8fafc;
+    background: var(--surface-subtle);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     padding: 16px;
@@ -2277,6 +2755,7 @@ body {
 .demo-account-row {
     display: flex;
     justify-content: space-between;
+    gap: 12px;
     font-size: 13px;
     margin-bottom: 8px;
 }
@@ -2292,16 +2771,14 @@ body {
 
     .demo-account-row span {
         color: var(--text-muted);
-        font-family: monospace;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
 
 /* =========================================
-   ROLE-SPECIFIC SIDEBARS & EXTRAS
+   6. ROLE SIDEBARS & EXTRAS
    ========================================= */
-
-/* Role badge */
 .sidebar-role {
-    padding:  25px 15px;
+    padding: 16px 28px; /* aligns with the nav item text (16px section + 12px item padding) */
     border-bottom: 1px solid var(--border);
     display: flex;
     align-items: center;
@@ -2318,32 +2795,20 @@ body {
         border-radius: 50%;
     }
 
-/* Grouped section headings */
 .nav-group {
     margin-top: 8px;
     margin-bottom: 4px;
 }
 
-/* Active states for all sidebars (PulsePoint colors) */
-.sidebar.sidebar-admin .nav-item.active {
-    background: var(--primary-light);
-    color: var(--primary);
-}
-
-.sidebar.sidebar-doctor .nav-item.active {
-    background: var(--primary-light);
-    color: var(--primary);
-}
-
+/* Active states for all role sidebars share the brand colours */
+.sidebar.sidebar-admin .nav-item.active,
+.sidebar.sidebar-doctor .nav-item.active,
 .sidebar.sidebar-reception .nav-item.active {
     background: var(--primary-light);
     color: var(--primary);
 }
 
-.sidebar.sidebar-doctor .nav-badge {
-    background: var(--primary);
-}
-
+.sidebar.sidebar-doctor .nav-badge,
 .sidebar.sidebar-reception .nav-badge {
     background: var(--primary);
 }
@@ -2351,7 +2816,7 @@ body {
 /* Doctor "today" mini-card */
 .sidebar-today {
     background: var(--primary-light);
-    border: 1px solid #b2dfd5;
+    border: 1px solid var(--primary-border);
     padding: 14px 16px;
     border-radius: var(--radius-lg);
     margin-bottom: 12px;
@@ -2383,10 +2848,9 @@ body {
         }
 
 /* Receptionist quick-action list */
-/* Receptionist quick-action list */
 .sidebar-quick {
     background: var(--primary-light);
-    border: 1px solid #b2dfd5;
+    border: 1px solid var(--primary-border);
     padding: 14px;
     border-radius: var(--radius-lg);
     margin-bottom: 12px;
@@ -2413,7 +2877,8 @@ body {
         font-size: 12px;
         font-weight: 600;
         margin-bottom: 6px;
-        border: 1px solid #b2dfd5;
+        border: 1px solid var(--primary-border);
+        transition: background var(--transition);
     }
 
         .sidebar-quick a:last-child {
@@ -2433,7 +2898,7 @@ body {
 /* Queue counter card */
 .sidebar-queue {
     background: var(--primary-light);
-    border: 1px solid #b2dfd5;
+    border: 1px solid var(--primary-border);
     padding: 14px 16px;
     border-radius: var(--radius-lg);
     margin-bottom: 12px;
@@ -2468,39 +2933,33 @@ body {
         color: var(--primary);
     }
 
-/* =========================================
-   AVATAR COLOUR VARIANTS
-   ========================================= */
-
+/* Avatar colour variants */
 .avatar-sm.av-blue {
-    background: #e0f2fe;
-    color: #0284c7;
+    background: var(--info-bg);
+    color: var(--info);
 }
 
 .avatar-sm.av-green {
-    background: #dcfce7;
-    color: #16a34a;
+    background: var(--success-bg);
+    color: var(--success);
 }
 
 .avatar-sm.av-purple {
-    background: #f3e8ff;
-    color: #9333ea;
+    background: var(--purple-bg);
+    color: var(--purple);
 }
 
 .avatar-sm.av-amber {
-    background: #fef3c7;
-    color: #d97706;
+    background: var(--warning-bg);
+    color: var(--warning);
 }
 
 .avatar-sm.av-slate {
-    background: #e2e8f0;
-    color: #475569;
+    background: var(--slate-bg);
+    color: var(--slate);
 }
 
-/* =========================================
-   ROLE SELECTION CARDS (Register Page)
-   ========================================= */
-
+/* Role selection cards (register page) */
 .role-selection-title {
     display: flex;
     align-items: center;
@@ -2526,7 +2985,7 @@ body {
     padding: 16px 12px;
     text-align: center;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: border-color var(--transition), background var(--transition);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -2534,8 +2993,8 @@ body {
 }
 
     .role-card:hover {
-        border-color: #94a3b8;
-        background: #f8fafc;
+        border-color: var(--text-faint);
+        background: var(--surface-subtle);
     }
 
     .role-card.active {
@@ -2547,8 +3006,8 @@ body {
         width: 32px;
         height: 32px;
         margin-bottom: 12px;
-        color: #64748b;
-        transition: color 0.2s ease;
+        color: var(--text-muted);
+        transition: color var(--transition);
     }
 
     .role-card.active svg {
@@ -2573,15 +3032,19 @@ body {
 }
 
 /* =========================================
-   NOTIFICATIONS PAGE
+   7. NOTIFICATIONS, AUDIT LOG, MODALS, MENUS, TOAST
    ========================================= */
-
 #notifications-page {
     padding: 32px;
 }
 
     #notifications-page .page-header {
         padding: 0 0 24px 0;
+    }
+
+    #notifications-page .table-container {
+        margin: 0;
+        padding-top: 16px;
     }
 
 .notification-list {
@@ -2594,7 +3057,7 @@ body {
     align-items: flex-start;
     gap: 16px;
     padding: 20px 0;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--border-subtle);
 }
 
     .notification-item:last-child {
@@ -2602,24 +3065,27 @@ body {
     }
 
     .notification-item.unread {
-        background: #f8fafc;
+        background: var(--surface-subtle);
         margin: 0 -24px;
         padding-left: 24px;
         padding-right: 24px;
+        box-shadow: inset 3px 0 0 var(--primary); /* clear unread marker */
     }
 
-.notification-icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
+    /* Scoped to the list: the topbar bell uses the same class name */
+    .notification-item .notification-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
 
 .notification-body {
     flex: 1;
+    min-width: 0;
 }
 
 .notification-title {
@@ -2627,6 +3093,7 @@ body {
     align-items: center;
     gap: 10px;
     margin-bottom: 4px;
+    flex-wrap: wrap;
 }
 
     .notification-title strong {
@@ -2643,7 +3110,7 @@ body {
 
 .notification-time {
     font-size: 11px;
-    color: #94a3b8;
+    color: var(--text-faint);
 }
 
 .btn-mark-read {
@@ -2656,16 +3123,14 @@ body {
     color: var(--primary);
     font-size: 14px;
     flex-shrink: 0;
+    transition: background var(--transition);
 }
 
     .btn-mark-read:hover {
         background: var(--primary-light);
     }
 
-/* =========================================
-   AUDIT LOG PAGE
-   ========================================= */
-
+/* ---- Audit log page ---- */
 #audit-logs-page {
     padding: 32px;
 }
@@ -2682,6 +3147,8 @@ body {
         display: flex;
         justify-content: space-between;
         align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
     }
 
         #audit-logs-page .period-banner p {
@@ -2704,27 +3171,22 @@ body {
             font-size: 13px;
             font-weight: 500;
             cursor: pointer;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            box-shadow: var(--shadow-sm);
         }
 
     #audit-logs-page .table-container {
         margin: 0;
     }
 
-/* =========================================
-   MODALS
-   ========================================= */
-
+/* ---- Modals ---- */
 .modal-backdrop {
     position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    inset: 0;
     background: rgba(15, 23, 42, 0.4);
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 16px;
     z-index: 1000;
 }
 
@@ -2735,7 +3197,7 @@ body {
     max-width: 520px;
     max-height: 90vh;
     overflow-y: auto;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
 }
 
 .modal-header {
@@ -2783,7 +3245,6 @@ body {
         border: 1px solid var(--border);
         border-radius: var(--radius-md);
         font-size: 14px;
-        font-family: inherit;
         outline: none;
         background: white;
     }
@@ -2791,6 +3252,7 @@ body {
         .modal-body select:focus,
         .modal-body input:focus {
             border-color: var(--primary);
+            box-shadow: var(--focus-ring);
         }
 
 .form-row {
@@ -2809,18 +3271,15 @@ body {
     display: flex;
     justify-content: flex-end;
     gap: 12px;
-    background: #f8fafc;
+    background: var(--surface-subtle);
 }
 
-/* =========================================
-   ROW MENU + TOAST
-   ========================================= */
-
+/* ---- Row menu + toast ---- */
 .row-menu {
     background: white;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+    box-shadow: var(--shadow-lg);
     min-width: 180px;
     z-index: 100;
     overflow: hidden;
@@ -2836,19 +3295,18 @@ body {
         font-size: 13px;
         color: var(--text-main);
         cursor: pointer;
-        font-family: inherit;
     }
 
         .row-menu button:hover {
-            background: #f8fafc;
+            background: var(--surface-subtle);
         }
 
         .row-menu button.danger {
-            color: #dc2626;
+            color: var(--danger);
         }
 
             .row-menu button.danger:hover {
-                background: #fee2e2;
+                background: var(--danger-bg);
             }
 
 .toast {
@@ -2861,7 +3319,7 @@ body {
     border-radius: var(--radius-md);
     font-size: 14px;
     font-weight: 500;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    box-shadow: var(--shadow-lg);
     z-index: 2000;
 }
 
@@ -2873,5 +3331,317 @@ body {
 }
 
     .action-menu:hover {
-        background: #f1f5f9;
+        background: var(--border-subtle);
     }
+
+/* =========================================
+   8. SHARED UTILITIES
+   ========================================= */
+
+/* Inline alerts (e.g. TempData success / error messages) */
+.alert {
+    padding: 12px 16px;
+    border-radius: var(--radius-md);
+    margin-bottom: 16px;
+    font-size: 14px;
+    border: 1px solid transparent;
+}
+
+.alert-success {
+    background: var(--success-bg);
+    color: #166534;
+    border-color: #bbf7d0;
+}
+
+.alert-error {
+    background: var(--danger-bg);
+    color: #991b1b;
+    border-color: #fecaca;
+}
+
+.alert-warning {
+    background: var(--warning-bg);
+    color: #92400e;
+    border-color: #fde68a;
+}
+
+.alert-info {
+    background: var(--info-bg);
+    color: #075985;
+    border-color: #bae6fd;
+}
+
+/* Empty states */
+.empty-state {
+    text-align: center;
+    padding: 48px 24px;
+    color: var(--text-muted);
+}
+
+    .empty-state h3 {
+        color: var(--navy);
+        font-size: 16px;
+        margin-bottom: 4px;
+    }
+
+    .empty-state svg {
+        margin-bottom: 16px;
+        opacity: 0.5;
+    }
+
+/* Multi-row prescription editor (Clinical records) */
+.rx-row {
+    display: grid;
+    grid-template-columns: 2fr 3fr 80px 36px;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+    .rx-row .rx-remove {
+        padding: 0;
+        width: 36px;
+        height: 100%;
+        min-height: 44px;
+        font-size: 18px;
+        line-height: 1;
+    }
+
+/* =========================================
+   9. RESPONSIVE
+   ========================================= */
+@media (max-width: 1280px) {
+    .consultation-layout {
+        grid-template-columns: 260px 1fr;
+    }
+
+    .previous-consultations {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 1100px) {
+    #overview-page .stats-grid,
+    #reception-overview .stats-grid,
+    #doctor-dashboard .stats-row {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    #overview-page .dashboard-grid,
+    #reception-overview .dashboard-grid,
+    #doctor-dashboard .top-grid,
+    #doctor-dashboard .bottom-grid,
+    #reports-page .charts-grid {
+        grid-template-columns: 1fr;
+    }
+
+    #appointments-page .calendar-layout {
+        flex-direction: column;
+    }
+
+    #appointments-page .calendar-sidebar {
+        width: 100%;
+    }
+
+    #settings-page .settings-layout {
+        flex-direction: column;
+    }
+
+    #settings-page .settings-nav {
+        width: 100%;
+    }
+}
+
+/* Short screens: let the whole sidebar scroll so the menu is never squashed */
+@media (min-width: 901px) and (max-height: 760px) {
+    .sidebar {
+        overflow-y: auto;
+    }
+
+    .nav-section {
+        flex: 0 0 auto;
+        overflow: visible;
+    }
+}
+
+/* Tablet / small laptop: sidebar becomes a top block (pure CSS, no toggle script needed) */
+@media (max-width: 900px) {
+    body {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        position: static;
+        width: 100%;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .nav-section {
+        overflow: visible;
+        flex: none;
+    }
+
+    .main-content {
+        margin-left: 0;
+    }
+
+    .topbar {
+        padding: 0 16px;
+    }
+
+    .search-bar {
+        width: auto;
+        flex: 1;
+    }
+
+    .consultation-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .patient-demographics {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    /* Auth pages: hide the marketing panel, centre the form */
+    .auth-container {
+        flex-direction: column;
+    }
+
+    .auth-brand-panel {
+        display: none;
+    }
+
+    .auth-form-panel {
+        width: 100%;
+        padding: 32px 20px;
+    }
+}
+
+@media (max-width: 640px) {
+    .page-header {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 24px 16px 16px;
+    }
+
+    #overview-page,
+    #reception-overview,
+    #doctor-dashboard,
+    #appointments-page,
+    #patients-page,
+    #clinical-records-page,
+    #reports-page,
+    #staff-page,
+    #settings-page,
+    #notifications-page,
+    #audit-logs-page {
+        padding: 16px;
+    }
+
+    .table-container {
+        margin: 0 16px 24px;
+        padding: 0 16px;
+    }
+
+    #overview-page .stats-grid,
+    #reception-overview .stats-grid,
+    #doctor-dashboard .stats-row {
+        grid-template-columns: 1fr;
+    }
+
+    #appointments-page .stat-box,
+    #notifications-page .stat-box {
+        flex: 1 1 calc(50% - 12px);
+    }
+
+    #doctor-dashboard .date-display {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    #doctor-dashboard .shift-details {
+        border-left: none;
+        padding-left: 0;
+    }
+
+    #settings-page .form-grid,
+    .form-row {
+        grid-template-columns: 1fr;
+    }
+
+    #settings-page .full-width {
+        grid-column: auto;
+    }
+
+    #reports-page .workload-row {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    #reports-page .doctor-name {
+        width: 100%;
+    }
+
+    .rx-row {
+        grid-template-columns: 1fr 80px 36px;
+    }
+
+        .rx-row input[name="dosage"] {
+            grid-column: 1 / -1;
+            order: 3;
+        }
+
+    .patient-demographics {
+        grid-template-columns: 1fr 1fr;
+        padding: 16px;
+    }
+
+    .active-patient-header,
+    .consultation-form {
+        padding: 16px;
+    }
+
+    .form-footer {
+        padding: 16px;
+    }
+
+    .toast {
+        left: 16px;
+        right: 16px;
+        bottom: 16px;
+    }
+}
+
+/* =========================================
+   10. PRINT (clinical pages, reports, audit log)
+   ========================================= */
+@media print {
+    .sidebar,
+    .topbar,
+    .toast,
+    .modal-backdrop,
+    .form-footer,
+    .page-controls,
+    .btn-primary,
+    .btn-secondary {
+        display: none !important;
+    }
+
+    body {
+        display: block;
+        background: white;
+    }
+
+    .main-content {
+        margin-left: 0;
+    }
+
+    .table-container,
+    .card,
+    .chart-card,
+    .history-item {
+        break-inside: avoid;
+        box-shadow: none;
+    }
+}

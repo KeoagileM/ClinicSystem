@@ -1,147 +1,129 @@
 ﻿@model List<Clinic360.ViewModels.NotificationViewModel>
 @{
-    ViewData["Title"] = "Inbox";
+    ViewData["Title"] = "Notifications";
     Layout = "_ReceptionistLayout";
-    var unreadCount = Model?.Count(n => !n.IsRead) ?? 0;
+    var readCount = Model.Count(n => n.IsRead);
+    var urgentUnread = Model.Count(n => !n.IsRead && n.Type == "Urgent");
+    var doctors = (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Doctors;
 }
 
 <div id="notifications-page">
     <div class="page-header">
         <div>
-            <p class="nav-title" style="margin-bottom: 8px;">INBOX</p>
-            <h1>Notifications</h1>
-            <p>Your personal messages and clinic alerts.</p>
+            <p class="nav-title" style="margin-bottom: 8px;">OUTBOX</p>
+            <h1>Send Notifications</h1>
+            <p>Send messages to doctors and track whether they have been read.</p>
         </div>
+        <button type="button" class="btn-primary" onclick="openComposeModal()">+ Compose</button>
+    </div>
 
-        <div style="display: flex; gap: 12px;">
-            <a asp-action="Sent" class="btn-secondary" style="text-decoration: none;">Sent Messages</a>
-            <button class="btn-primary" onclick="openComposeModal()">+ Compose</button>
-        </div>
+    <partial name="_ReceptionAlerts" />
+
+    <div class="stat-row">
+        <div class="stat-box"><p>Sent</p><h3>@Model.Count</h3></div>
+        <div class="stat-box"><p>Read</p><h3>@readCount</h3></div>
+        <div class="stat-box"><p>Unread</p><h3>@(Model.Count - readCount)</h3></div>
+        <div class="stat-box"><p>Urgent, still unread</p><h3>@urgentUnread</h3></div>
     </div>
 
     <div class="table-container">
-        <div class="table-header">
-            <span class="record-count">
-                @if (unreadCount > 0)
-                {
-                    <span>@unreadCount unread</span>
-                }
-                else
-                {
-                    <span>All caught up</span>
-                }
-            </span>
-
-            <div class="table-actions">
-                @if (unreadCount > 0)
-                {
-                    <form method="post" asp-action="MarkAllRead" style="margin: 0;">
-                        <button type="submit" class="btn-secondary">Mark all as read</button>
-                    </form>
-                }
-            </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-bottom:12px;">
+            <input type="search" id="msg-search" class="btn-secondary" placeholder="Search messages..." />
+            <select id="msg-type" class="btn-secondary">
+                <option value="">All types</option>
+                <option>General</option>
+                <option>Appointment</option>
+                <option>Urgent</option>
+            </select>
+            <select id="msg-read" class="btn-secondary">
+                <option value="">Read and unread</option>
+                <option value="1">Read</option>
+                <option value="0">Unread</option>
+            </select>
         </div>
 
-        <div class="notification-list">
-            @if (Model == null || !Model.Any())
-            {
-                <div style="text-align: center; padding: 48px; color: var(--text-muted);">
-                    <svg width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" style="margin-bottom: 16px; opacity: 0.5;"><path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
-                    <h3>You have no notifications</h3>
-                    <p>When you receive updates about appointments, they will appear here.</p>
-                </div>
-            }
-            else
-            {
-                @foreach (var notification in Model)
+        <table class="data-table">
+            <thead>
+                <tr><th>TO</th><th>TYPE</th><th>MESSAGE</th><th>SENT</th><th>STATUS</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var msg in Model)
                 {
-                    // COLOR MAPPING LOGIC
-                    var type = notification.Type;
-                    var iconBg = type == "Appointment" ? "#e0f2fe" : (type == "Urgent" ? "#fee2e2" : "#f1f5f9");
-                    var iconColor = type == "Appointment" ? "#0284c7" : (type == "Urgent" ? "#dc2626" : "#475569");
-                    var badgeClass = type == "Appointment" ? "info" : (type == "Urgent" ? "danger" : "neutral");
-
-                    <div class="notification-item @(notification.IsRead ? "" : "unread")">
-
-                        <!-- DYNAMIC ICON -->
-                        <div class="notification-icon" style="background: @iconBg; color: @iconColor;">
-                            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                @if (type == "Appointment")
-                                {
-                                    <!-- Calendar Icon -->
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                                }
-                                else if (type == "Urgent")
-                                {
-                                    <!-- Warning Triangle Icon -->
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
-                                }
-                                else
-                                {
-                                    <!-- Bell Icon (General) -->
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
-                                }
-                            </svg>
-                        </div>
-
-                        <div class="notification-body">
-                            <div class="notification-title">
-                                <strong>@notification.Title</strong>
-                                <span class="badge @badgeClass">@type</span>
-                            </div>
-                            <p>@notification.Message</p>
-                            <span class="notification-time">From: @(string.IsNullOrEmpty(notification.SenderName) ? "System" : notification.SenderName) • @notification.TimeAgo</span>
-                        </div>
-
-                        @if (!notification.IsRead)
-                        {
-                            <form method="post" asp-action="MarkRead" asp-route-id="@notification.NotificationId" style="margin: 0;">
-                                <button type="submit" class="btn-mark-read" title="Mark as read">✓</button>
-                            </form>
-                        }
-                    </div>
+                    var typeClass = msg.Type == "Urgent" ? "danger" : msg.Type == "Appointment" ? "info" : "neutral";
+                    <tr class="msg-row" data-type="@msg.Type" data-read="@(msg.IsRead ? 1 : 0)"
+                        data-search="@($"{msg.ReceiverName} {msg.Title} {msg.Message}".ToLowerInvariant())">
+                        <td style="font-weight: 600;">@msg.ReceiverName</td>
+                        <td><span class="badge @typeClass">@msg.Type</span></td>
+                        <td>
+                            <strong>@msg.Title</strong>
+                            <div style="color: var(--text-muted); font-size: 13px; white-space: pre-line;">@msg.Message</div>
+                        </td>
+                        <td title="@msg.CreatedAt.ToString("dd MMM yyyy, HH:mm")">@msg.TimeAgo</td>
+                        <td>
+                            @if (msg.IsRead)
+                            {
+                                <span class="badge success">✓ Read</span>
+                            }
+                            else
+                            {
+                                <span class="badge warning">Unread</span>
+                            }
+                        </td>
+                        <td>
+                            <button type="button" class="btn-secondary" style="padding:4px 8px; font-size:12px;"
+                                    data-title="@msg.Title" data-message="@msg.Message" data-type="@msg.Type"
+                                    onclick="reuseMessage(this)">
+                                Reuse
+                            </button>
+                        </td>
+                    </tr>
                 }
-            }
-        </div>
+                <tr id="no-messages" style="display:@(Model.Any() ? "none" : "table-row");">
+                    <td colspan="6" style="text-align:center; padding:32px; color:var(--text-muted);">No sent messages to show.</td>
+                </tr>
+            </tbody>
+        </table>
     </div>
 </div>
 
-<!-- COMPOSE MODAL -->
 <div class="modal-backdrop" id="compose-modal" style="display: none;">
     <div class="modal">
         <div class="modal-header">
             <h3>Send Notification</h3>
-            <button class="modal-close" onclick="closeComposeModal()">&times;</button>
+            <button type="button" class="modal-close" onclick="closeComposeModal()">&times;</button>
         </div>
-        <form method="post" asp-action="Send">
+        <form method="post" asp-action="Send" id="compose-form">
             <div class="modal-body">
                 <div class="form-group-custom">
-                    <label>To (Doctor)</label>
-                    <select name="receiverUserId" required>
-                        <option value="">Select a doctor...</option>
-                        @if (ViewBag.Doctors != null)
+                    <label>To (hold Ctrl or Cmd to choose several)</label>
+                    <select name="receiverUserIds" id="receivers" multiple required size="5">
+                        @foreach (var doc in doctors)
                         {
-                            foreach (var doc in ViewBag.Doctors as List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)
-                            {
-                                <option value="@doc.Value">@doc.Text</option>
-                            }
+                            <option value="@doc.Value">@doc.Text</option>
                         }
                     </select>
+                    <button type="button" class="btn-secondary" style="margin-top:6px;" onclick="selectAllReceivers()">Select all doctors</button>
                 </div>
-
+                <div class="form-group-custom">
+                    <label>Quick template</label>
+                    <select id="template">
+                        <option value="">None</option>
+                        <option data-title="Patient has arrived" data-type="Appointment" data-message="Your patient has checked in and is waiting at reception.">Patient has arrived</option>
+                        <option data-title="Schedule change" data-type="Appointment" data-message="There has been a change to your schedule today. Please check your appointments.">Schedule change</option>
+                        <option data-title="Urgent assistance needed" data-type="Urgent" data-message="Please contact reception as soon as possible.">Urgent assistance</option>
+                    </select>
+                </div>
                 <div class="form-group-custom">
                     <label>Title</label>
-                    <input type="text" name="title" required placeholder="e.g. Urgent patient update">
+                    <input type="text" name="title" id="msg-title" maxlength="150" required placeholder="e.g. Urgent patient update" />
                 </div>
-
                 <div class="form-group-custom">
-                    <label>Message</label>
-                    <textarea name="message" rows="4" required placeholder="Type your message here..."></textarea>
+                    <label>Message <span id="char-count" style="float:right; color:var(--text-muted);">0 / 500</span></label>
+                    <textarea name="message" id="msg-body" rows="4" maxlength="500" required placeholder="Type your message here..."></textarea>
                 </div>
-
                 <div class="form-group-custom">
                     <label>Type</label>
-                    <select name="type" required>
+                    <select name="type" id="compose-type" required>
                         <option value="General">General</option>
                         <option value="Appointment">Appointment</option>
                         <option value="Urgent">Urgent</option>
@@ -150,7 +132,7 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn-secondary" onclick="closeComposeModal()">Cancel</button>
-                <button type="submit" class="btn-primary">Send Message</button>
+                <button type="submit" class="btn-primary" id="send-button">Send Message</button>
             </div>
         </form>
     </div>
@@ -160,5 +142,55 @@
     <script>
         function openComposeModal() { document.getElementById('compose-modal').style.display = 'flex'; }
         function closeComposeModal() { document.getElementById('compose-modal').style.display = 'none'; }
+
+        function updateCount() {
+            document.getElementById('char-count').textContent = document.getElementById('msg-body').value.length + ' / 500';
+        }
+
+        function fill(data) {
+            document.getElementById('msg-title').value = data.title;
+            document.getElementById('msg-body').value = data.message;
+            document.getElementById('compose-type').value = data.type;
+            updateCount();
+        }
+
+        function reuseMessage(button) {
+            fill(button.dataset);
+            openComposeModal();
+        }
+
+        function selectAllReceivers() {
+            Array.from(document.getElementById('receivers').options).forEach(function (o) { o.selected = true; });
+        }
+
+        function filterMessages() {
+            var text = document.getElementById('msg-search').value.toLowerCase();
+            var type = document.getElementById('msg-type').value;
+            var read = document.getElementById('msg-read').value;
+            var visible = 0;
+
+            document.querySelectorAll('.msg-row').forEach(function (row) {
+                var show = row.dataset.search.includes(text)
+                    && (!type || row.dataset.type === type)
+                    && (!read || row.dataset.read === read);
+                row.style.display = show ? '' : 'none';
+                if (show) visible++;
+            });
+            document.getElementById('no-messages').style.display = visible ? 'none' : 'table-row';
+        }
+
+        ['msg-search', 'msg-type', 'msg-read'].forEach(function (id) {
+            document.getElementById(id).addEventListener('input', filterMessages);
+        });
+        document.getElementById('msg-body').addEventListener('input', updateCount);
+        document.getElementById('template').addEventListener('change', function () {
+            var option = this.options[this.selectedIndex];
+            if (option.value !== '') fill(option.dataset);
+        });
+        // Stops a double click from sending the message twice
+        document.getElementById('compose-form').addEventListener('submit', function () {
+            document.getElementById('send-button').disabled = true;
+        });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeComposeModal(); });
     </script>
 }

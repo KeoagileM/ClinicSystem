@@ -1,62 +1,115 @@
-﻿@model List<Clinic360.ViewModels.AuditLogViewModel>
+﻿@model Clinic360.ViewModels.AuditPageViewModel
 @{
     ViewData["Title"] = "Audit Log";
     Layout = "_Layout";
+    var f = Model.Filter;
+    var from = f.From?.ToString("yyyy-MM-dd");
+    var to = f.To?.ToString("yyyy-MM-dd");
+
+    // Keeps the current filters on the export and paging links
+    string Link(string action, int? number = null) => Url.Action(action, new
+    {
+        search = f.Search,
+        actor = f.Actor,
+        actionName = f.ActionName,
+        entityType = f.EntityType,
+        from,
+        to,
+        pageNumber = number
+    })!;
 }
 
 <div id="audit-logs-page">
     <div class="page-header">
         <div>
-            <p class="nav-title" style="margin-bottom: 8px;">SECURITY & COMPLIANCE</p>
+            <p class="nav-title" style="margin-bottom: 8px;">SECURITY &amp; COMPLIANCE</p>
             <h1>Audit log</h1>
-            <p>Immutable record of important system events.</p>
+            <p>A record of important system events.</p>
         </div>
-        <button class="btn-secondary">Export CSV</button>
+        <a href="@Link("Export")" class="btn-secondary">Export CSV</a>
     </div>
+
+    <form method="get" asp-action="Index" class="filter-bar">
+        <label>
+            Search
+            <input type="search" name="search" value="@f.Search" placeholder="Name, action, details..." />
+        </label>
+        <label>
+            Actor
+            <select name="actor">
+                <option value="">Everyone</option>
+                <option value="system" selected="@(f.Actor == "system")">System</option>
+                @foreach (var item in Model.Actors)
+                {
+                    <option value="@item.Value" selected="@(f.Actor == item.Value)">@item.Text</option>
+                }
+            </select>
+        </label>
+        <label>
+            Action
+            <select name="actionName">
+                <option value="">All actions</option>
+                @foreach (var item in Model.Actions)
+                {
+                    <option value="@item.Value" selected="@(f.ActionName == item.Value)">@item.Text</option>
+                }
+            </select>
+        </label>
+        <label>
+            Entity
+            <select name="entityType">
+                <option value="">All types</option>
+                @foreach (var item in Model.EntityTypes)
+                {
+                    <option value="@item.Value" selected="@(f.EntityType == item.Value)">@item.Text</option>
+                }
+            </select>
+        </label>
+        <label>From <input type="date" name="from" value="@from" /></label>
+        <label>To <input type="date" name="to" value="@to" /></label>
+        <button type="submit" class="btn-primary">Apply filters</button>
+        <a asp-action="Index" class="btn-secondary">Clear</a>
+    </form>
 
     <div class="table-container">
         <div class="table-header">
-            <span class="record-count">@(Model?.Count ?? 0) events logged</span>
-            <div class="table-actions">
-                <button class="btn-secondary">Filter by actor</button>
-                <button class="btn-secondary">Filter by action</button>
-            </div>
+            <span class="record-count">@Model.Total event(s) found</span>
+            <span class="record-count">Page @Model.PageNumber of @Model.TotalPages</span>
         </div>
         <table class="data-table">
             <thead>
-                <tr>
-                    <th style="width: 20%;">TIMESTAMP</th>
-                    <th style="width: 25%;">ACTOR</th>
-                    <th style="width: 30%;">ACTION</th>
-                    <th style="width: 25%;">ENTITY</th>
-                </tr>
+                <tr><th>TIMESTAMP</th><th>ACTOR</th><th>ACTION</th><th>ENTITY</th><th>DETAILS</th></tr>
             </thead>
             <tbody>
-                @if (Model == null || !Model.Any())
+                @if (!Model.Items.Any())
+                {
+                    <tr><td colspan="5" style="text-align:center; padding:32px; color:var(--text-muted);">No events match these filters.</td></tr>
+                }
+                @foreach (var log in Model.Items)
                 {
                     <tr>
-                        <td colspan="4" style="text-align: center; padding: 32px; color: var(--text-muted);">
-                            No audit logs found.
-                        </td>
+                        <td style="white-space:nowrap;">@log.Timestamp.ToString("dd MMM yyyy, HH:mm")</td>
+                        <td>@log.UserName</td>
+                        <td><span class="badge @log.BadgeClass">@log.Action</span></td>
+                        <td>@log.EntityType <span style="color:var(--text-muted);">(@log.EntityId)</span></td>
+                        <td style="color:var(--text-muted); font-size:13px;">@log.Details</td>
                     </tr>
-                }
-                else
-                {
-                    @foreach (var log in Model)
-                    {
-                        // Dynamically color the badge based on the action
-                        var badgeColor = log.Action.Contains("Created") ? "success" :
-                        (log.Action.Contains("Cancelled") || log.Action.Contains("Deactivated") ? "warning" : "info");
-
-                        <tr>
-                            <td>@log.Timestamp.ToString("dd MMM yyyy, HH:mm")</td>
-                            <td>@log.UserName</td>
-                            <td><span class="badge @badgeColor">@log.Action</span></td>
-                            <td>@log.EntityType <span style="color:var(--text-muted);">(#@log.EntityId)</span></td>
-                        </tr>
-                    }
                 }
             </tbody>
         </table>
+
+        @if (Model.TotalPages > 1)
+        {
+            <div class="pager">
+                @if (Model.PageNumber > 1)
+                {
+                    <a href="@Link("Index", Model.PageNumber - 1)" class="btn-secondary">&lsaquo; Newer</a>
+                }
+                @if (Model.PageNumber < Model.TotalPages)
+                {
+                    <a href="@Link("Index", Model.PageNumber + 1)" class="btn-secondary">Older &rsaquo;</a>
+                }
+            </div>
+        }
     </div>
 </div>

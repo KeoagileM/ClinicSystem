@@ -2,20 +2,24 @@
 @inject DatabaseService DbService
 
 @{
-    // 1. Get Logged-in User Info
-    var userEmail = User.FindFirstValue(ClaimTypes.Email) ?? "receptionist@clinic360.co.za";
-    
-    // Format the email into a name (e.g., "receptionist" -> "Receptionist")
-    var rawName = userEmail.Split('@')[0];
-    var userName = char.ToUpper(rawName[0]) + rawName.Substring(1);
+    // 1. Logged-in user (name comes from the database, falling back to the email)
+    var userEmail = User.FindFirstValue(ClaimTypes.Email) ?? "";
+    var userName = DbService.GetUserDisplayName(userEmail);
+    var userInitial = string.IsNullOrWhiteSpace(userName) ? "R" : userName.Substring(0, 1).ToUpper();
 
-    // 2. Get Data for Layout
+    // 2. Today's figures for the sidebar
     var todayAppointments = DbService.GetAppointmentsByDate(DateTime.Today);
+    var activeToday = todayAppointments.Count(a => a.Status != "Cancelled");
     var queueCount = todayAppointments.Count(a => a.Status == "CheckedIn");
-    
-    // 3. Get Unread Notifications
-    var notifications = DbService.GetNotificationsByEmail(userEmail);
-    var unreadNotificationCount = notifications.Count(n => !n.IsRead);
+
+    var waits = todayAppointments.Where(a => a.WaitingMinutes.HasValue)
+                                 .Select(a => a.WaitingMinutes!.Value)
+                                 .ToList();
+    var waitText = queueCount == 0 ? "No one waiting"
+                 : waits.Count == 0 ? "Wait time unknown"
+                 : $"Avg wait {(int)Math.Round(waits.Average())} min";
+
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
 }
 
 <!DOCTYPE html>
@@ -34,30 +38,30 @@
     <aside class="sidebar sidebar-reception">
         <div class="brand" style="padding: 16px 24px; height: auto;">
             <a asp-controller="Reception" asp-action="Overview" class="brand-logo" style="text-decoration: none;">
-                <img src="~/images/Analysis output 1.png" alt="PulsePoint Logo" />
+                <img src="~/images/Analysis output 1.png" alt="Clinic360 logo" />
             </a>
         </div>
         <div class="sidebar-role"><span class="role-dot" style="background:#0284c7;"></span>Front desk</div>
-        
+
         <div class="nav-section">
             <p class="nav-title">Workspace</p>
-            <a class="nav-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "Reception" ? "active" : "")" asp-controller="Reception" asp-action="Overview">
+            <a class="nav-item @(controller == "Reception" ? "active" : "")" asp-controller="Reception" asp-action="Overview">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>Overview
             </a>
-            <a class="nav-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "ReceptionAppointments" ? "active" : "")" asp-controller="ReceptionAppointments" asp-action="Index">
+            <a class="nav-item @(controller == "ReceptionAppointments" ? "active" : "")" asp-controller="ReceptionAppointments" asp-action="Index">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
                 Appointments
-                <!-- Show today's appointment count next to the link -->
-                @if (todayAppointments.Count > 0)
+                <!-- Today's appointments, excluding cancelled ones -->
+                @if (activeToday > 0)
                 {
-                    <span class="nav-badge">@todayAppointments.Count</span>
+                    <span class="nav-badge">@activeToday</span>
                 }
             </a>
-            <a class="nav-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "ReceptionPatients" ? "active" : "")" asp-controller="ReceptionPatients" asp-action="Index">
+            <a class="nav-item @(controller == "ReceptionPatients" ? "active" : "")" asp-controller="ReceptionPatients" asp-action="Index">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>Patients
             </a>
-            <a class="nav-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "ReceptionNotifications" ? "active" : "")" asp-controller="ReceptionNotifications" asp-action="Index">
-                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>Notifications
+            <a class="nav-item @(controller == "ReceptionNotifications" ? "active" : "")" asp-controller="ReceptionNotifications" asp-action="Index">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>Send notifications
             </a>
         </div>
 
@@ -65,18 +69,18 @@
             <!-- Live Queue Counter -->
             <div class="sidebar-queue">
                 <div class="queue-count">@queueCount</div>
-                <div class="queue-info"><h5>In queue</h5><p>Avg wait 12 min</p></div>
+                <div class="queue-info"><h5>In queue</h5><p>@waitText</p></div>
             </div>
-            
+
             <div class="sidebar-quick">
                 <h5>Quick actions</h5>
-                <a asp-controller="ReceptionPatients" asp-action="Index"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 4v16m8-8H4"></path></svg>Register patient</a>
+                <a asp-controller="ReceptionPatients" asp-action="Index" asp-route-register="true"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 4v16m8-8H4"></path></svg>Register patient</a>
                 <a asp-controller="ReceptionAppointments" asp-action="Index"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 4v16m8-8H4"></path></svg>Book appointment</a>
             </div>
 
             <!-- Logged in User Info -->
             <div class="user-profile">
-                <div class="avatar" style="background: #fef3c7; color: #d97706;">@userName.Substring(0, 1).ToUpper()</div>
+                <div class="avatar" style="background: #fef3c7; color: #d97706;">@userInitial</div>
                 <div class="user-info"><h4>@userName</h4><p>Receptionist</p></div>
                 <form method="post" asp-controller="Account" asp-action="Logout" style="margin-left:auto;">
                     <button type="submit" class="sidebar-logout" title="Log out" style="background:none;border:none;cursor:pointer;padding:0;">
@@ -89,20 +93,7 @@
 
     <main class="main-content">
         <header class="topbar" style="justify-content: flex-end;">
-            <!-- Removed the search bar from here -->
-
             <div class="topbar-right" style="gap: 20px;">
-                <!-- Removed the role switcher dropdown -->
-                <!-- Notification Bell with Dynamic Unread Badge -->
-                <a asp-controller="ReceptionNotifications" asp-action="Index" class="notification-icon" style="text-decoration:none; color:inherit; position:relative; cursor:pointer;">
-                    <svg width="20" height="20" fill="none" stroke="var(--text-muted)" stroke-width="2" viewBox="0 0 24 24"><path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
-                    @if (unreadNotificationCount > 0)
-                    {
-                        <span style="position: absolute; top: -4px; right: -6px; background: #ef4444; color: white; font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 10px; border: 2px solid white; line-height: 1;">@unreadNotificationCount</span>
-                    }
-                </a>
-
-                <!-- Only the Date remains -->
                 <div class="date-display" style="border-left: none; padding-left: 0;">
                     @DateTime.Now.ToString("dddd")
                     <strong>@DateTime.Now.ToString("dd MMMM yyyy")</strong>

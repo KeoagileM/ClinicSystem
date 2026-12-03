@@ -1,4 +1,5 @@
 using Clinic360.Services;
+using Clinic360.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
@@ -18,11 +19,14 @@ namespace Clinic360.Controllers
         public IActionResult Index()
         {
             var email = User.FindFirstValue(ClaimTypes.Email) ?? "";
-            var name = email.Split('@')[0];
-            ViewBag.AdminName = char.ToUpper(name[0]) + name.Substring(1);
+            var today = new AuditFilter { From = DateTime.Today, To = DateTime.Today };
+            var failed = new AuditFilter { From = DateTime.Today, To = DateTime.Today, ActionName = "Failed Sign-in" };
 
-            var model = _dbService.GetAdminDashboardData();
-            return View(model);
+            ViewBag.AdminName = _dbService.GetUserDisplayName(email);
+            ViewBag.EventsToday = _dbService.SearchAuditLogs(today, 1, 1).Total;
+            ViewBag.FailedToday = _dbService.SearchAuditLogs(failed, 1, 1).Total;
+
+            return View(_dbService.GetAdminDashboardData());
         }
     }
 }

@@ -2,6 +2,7 @@
 using Clinic360.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Clinic360.Controllers
 {
@@ -16,32 +17,60 @@ namespace Clinic360.Controllers
         }
 
         public IActionResult Index(DateTime? startDate, DateTime? endDate)
+            => View(BuildReport(startDate, endDate));
+
+        public IActionResult Export(DateTime? startDate, DateTime? endDate)
         {
-            // Default to the last 7 days if no dates are provided
-            var start = startDate ?? DateTime.Today.AddDays(-6);
-            var end = endDate ?? DateTime.Today;
+            var report = BuildReport(startDate, endDate);
+            var period = $"{report.StartDate:yyyy-MM-dd} to {report.EndDate:yyyy-MM-dd}";
 
-            // Ensure end date is always >= start date
-            if (end < start) end = start;
+            var rows = new List<string[]>
+            {
+                new[] { "Clinic360 report", period },
+                new[] { "Total appointments", report.TotalAppointments.ToString() },
+                new[] { "Completed", report.CompletedAppointments.ToString() },
+                new[] { "Cancelled", report.CancelledAppointments.ToString() },
+                new[] { "No show", report.NoShowAppointments.ToString() },
+                new[] { "" },
+                new[] { "Day", "Appointments" }
+            };
+            rows.AddRange(report.DailyLabels.Select((label, i) => new[]
+            {
+                report.StartDate.AddDays(i).ToString("yyyy-MM-dd"), report.DailyData[i].ToString()
+            }));
+            rows.Add(new[] { "" });
+            rows.Add(new[] { "Doctor", "Completed appointments" });
+            rows.AddRange(report.Workloads.Select(w => new[] { w.DoctorName, w.Count.ToString() }));
 
-            var dailyData = _dbService.GetAppointmentsByDateRange(start, end, out List<string> labels);
+            _dbService.LogAuditByEmail(User.FindFirstValue(ClaimTypes.Email), "Report Exported", "Report", "CSV", period);
+            return File(CsvExport.Build(rows), "text/csv", $"Report_{report.StartDate:yyyyMMdd}_{report.EndDate:yyyyMMdd}.csv");
+        }
+
+        private ReportsViewModel BuildReport(DateTime? startDate, DateTime? endDate)
+        {
+            // Defaults to the last 7 days; keeps odd or huge ranges within sensible limits
+            var end = (endDate ?? DateTime.Today).Date;
+            if (end.Year < 2000 || end.Year > 2100) end = DateTime.Today;
+
+            var start = (startDate ?? end.AddDays(-6)).Date;
+            if (start > end) start = end;
+            if ((end - start).TotalDays > 365) start = end.AddDays(-365);
+
+            var daily = _dbService.GetAppointmentsByDateRange(start, end, out List<string> labels);
             var outcomes = _dbService.GetAppointmentOutcomes(start, end);
-            var workloads = _dbService.GetDoctorWorkloads(start, end);
 
-            var model = new ReportsViewModel
+            return new ReportsViewModel
             {
                 StartDate = start,
                 EndDate = end,
                 DailyLabels = labels,
-                DailyData = dailyData,
+                DailyData = daily,
                 TotalAppointments = outcomes.Total,
                 CompletedAppointments = outcomes.Completed,
                 CancelledAppointments = outcomes.Cancelled,
                 NoShowAppointments = outcomes.NoShow,
-                Workloads = workloads
+                Workloads = _dbService.GetDoctorWorkloads(start, end)
             };
-
-            return View(model);
         }
     }
 }

@@ -2,6 +2,10 @@
 @{
     ViewData["Title"] = "Reports";
     Layout = "_Layout";
+    var start = Model.StartDate.ToString("yyyy-MM-dd");
+    var end = Model.EndDate.ToString("yyyy-MM-dd");
+    var other = Math.Max(0, Model.TotalAppointments - Model.CompletedAppointments - Model.CancelledAppointments - Model.NoShowAppointments);
+    var rate = Model.TotalAppointments == 0 ? 0 : Model.CompletedAppointments * 100 / Model.TotalAppointments;
 }
 
 <div id="reports-page">
@@ -11,7 +15,10 @@
             <h1>Reports</h1>
             <p>Monitor clinic activity and appointment performance.</p>
         </div>
-        <button class="btn-secondary">Export report</button>
+        <div class="table-actions">
+            <button type="button" class="btn-secondary" onclick="window.print()">Print</button>
+            <a asp-action="Export" asp-route-startDate="@start" asp-route-endDate="@end" class="btn-primary">Export CSV</a>
+        </div>
     </div>
 
     <!-- DYNAMIC BANNER -->
@@ -21,6 +28,14 @@
             <h4>@Model.StartDate.ToString("dd MMM") – @Model.EndDate.ToString("dd MMM yyyy")</h4>
         </div>
         <button type="button" onclick="openDateModal()">Change dates</button>
+    </div>
+
+    <div class="filter-bar">
+        @foreach (var days in new[] { 7, 30, 90 })
+        {
+            <a asp-action="Index" asp-route-startDate="@DateTime.Today.AddDays(1 - days).ToString("yyyy-MM-dd")" asp-route-endDate="@DateTime.Today.ToString("yyyy-MM-dd")" class="btn-secondary">Last @days days</a>
+        }
+        <span class="badge success">Completion rate: @rate%</span>
     </div>
 
     <div class="charts-grid">
@@ -51,9 +66,10 @@
                 </div>
             </div>
             <div class="legend">
-                <div class="legend-item"><div class="legend-label"><span class="dot" style="background: #2dd4bf;"></span> Completed</div> <strong>@Model.CompletedAppointments</strong></div>
+                <div class="legend-item"><div class="legend-label"><span class="dot" style="background: #0d9488;"></span> Completed</div> <strong>@Model.CompletedAppointments</strong></div>
                 <div class="legend-item"><div class="legend-label"><span class="dot" style="background: #fbbf24;"></span> Cancelled</div> <strong>@Model.CancelledAppointments</strong></div>
                 <div class="legend-item"><div class="legend-label"><span class="dot" style="background: #a78bfa;"></span> No-show</div> <strong>@Model.NoShowAppointments</strong></div>
+                <div class="legend-item"><div class="legend-label"><span class="dot" style="background: #cbd5e1;"></span> Still open</div> <strong>@other</strong></div>
             </div>
         </div>
     </div>
@@ -95,11 +111,11 @@
             <div class="modal-body">
                 <div class="form-group-custom">
                     <label>Start Date</label>
-                    <input type="date" name="startDate" required value="@Model.StartDate.ToString("yyyy-MM-dd")">
+                    <input type="date" name="startDate" required value="@start">
                 </div>
                 <div class="form-group-custom">
                     <label>End Date</label>
-                    <input type="date" name="endDate" required value="@Model.EndDate.ToString("yyyy-MM-dd")">
+                    <input type="date" name="endDate" required value="@end">
                 </div>
             </div>
             <div class="modal-footer">
@@ -111,7 +127,7 @@
 </div>
 
 @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script>
         // DATE MODAL LOGIC
         function openDateModal() {
@@ -133,7 +149,7 @@
                             data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.DailyData)),
                             backgroundColor: '#2dd4bf',
                             borderRadius: 4,
-                            barThickness: 32
+                            maxBarThickness: 32
                         }]
                     },
                     options: {
@@ -142,7 +158,7 @@
                         animation: false,
                         plugins: { legend: { display: false } },
                         scales: {
-                            y: { display: false, beginAtZero: true },
+                            y: { beginAtZero: true, ticks: { precision: 0, color: '#94a3b8' } },
                             x: { grid: { display: false }, border: { display: false }, ticks: { color: '#94a3b8' } }
                         }
                     }
@@ -152,10 +168,10 @@
                 new Chart(outcomesCtx, {
                     type: 'doughnut',
                     data: {
-                        labels: ['Completed', 'Cancelled', 'No-show'],
+                        labels: ['Completed', 'Cancelled', 'No-show', 'Still open'],
                         datasets: [{
-                            data: [@Model.CompletedAppointments, @Model.CancelledAppointments, @Model.NoShowAppointments],
-                            backgroundColor: ['#0d9488', '#fbbf24', '#a78bfa'],
+                            data: [@Model.CompletedAppointments, @Model.CancelledAppointments, @Model.NoShowAppointments, @other],
+                            backgroundColor: ['#0d9488', '#fbbf24', '#a78bfa', '#cbd5e1'],
                             borderWidth: 0,
                             cutout: '75%'
                         }]
@@ -166,7 +182,7 @@
                         animation: false,
                         plugins: {
                             legend: { display: false },
-                            tooltip: { enabled: false }
+                            tooltip: { enabled: true }
                         }
                     }
                 });

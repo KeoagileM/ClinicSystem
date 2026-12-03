@@ -1,0 +1,25 @@
+﻿@model string
+@switch (Model)
+{
+    case "Completed":
+        <span class="badge success">✓ Completed</span>
+        break;
+    case "InProgress":
+        <span class="badge info">~ In progress</span>
+        break;
+    case "CheckedIn":
+        <span class="badge warning">⏱ Checked in</span>
+        break;
+    case "Cancelled":
+        <span class="badge danger">✕ Cancelled</span>
+        break;
+    case "NoShow":
+        <span class="badge neutral">∅ No show</span>
+        break;
+    case "Requested":
+        <span class="badge purple">? Requested</span>
+        break;
+    default:
+        <span class="badge info">○ Confirmed</span>
+        break;
+}

@@ -2,12 +2,15 @@
 using Clinic360.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Clinic360.Controllers
 {
     [Authorize(Roles = "Administrator")]
+    [AutoValidateAntiforgeryToken]
     public class SettingsController : Controller
     {
+        private static readonly string[] Tabs = { "profile", "hours", "security", "notifications" };
         private readonly DatabaseService _dbService;
 
         public SettingsController(DatabaseService dbService)
@@ -15,64 +18,84 @@ namespace Clinic360.Controllers
             _dbService = dbService;
         }
 
-        public IActionResult Index()
-        {
-            var s = _dbService.GetSettings(); // Dictionary<string, string>
-
-            // Map Dictionary to ViewModel (with fallbacks if not set yet)
-            var model = new SettingsViewModel
-            {
-                ClinicName = s.GetValueOrDefault("ClinicName", "Greenway Clinic"),
-                PracticeNumber = s.GetValueOrDefault("PracticeNumber", "PR-2026-0148"),
-                PhoneNumber = s.GetValueOrDefault("PhoneNumber", "+27 11 555 0180"),
-                EmailAddress = s.GetValueOrDefault("EmailAddress", "hello@greenwayclinic.co.za"),
-                Address = s.GetValueOrDefault("Address", "18 Greenway Road, Johannesburg, 2193"),
-
-                OpenTime = s.GetValueOrDefault("OpenTime", "08:00"),
-                CloseTime = s.GetValueOrDefault("CloseTime", "17:00"),
-                OperatingDays = s.GetValueOrDefault("OperatingDays", "Monday - Friday"),
-
-                Require2FA = bool.Parse(s.GetValueOrDefault("Require2FA", "false")),
-                SessionTimeoutMinutes = int.Parse(s.GetValueOrDefault("SessionTimeoutMinutes", "120")),
-
-                EmailNotifications = bool.Parse(s.GetValueOrDefault("EmailNotifications", "true")),
-                SmsNotifications = bool.Parse(s.GetValueOrDefault("SmsNotifications", "false")),
-            };
-
-            return View(model);
-        }
+        public IActionResult Index() => View(Load());
 
         [HttpPost]
-        public IActionResult Index(SettingsViewModel model)
+        public IActionResult Index(SettingsViewModel model, string activeTab)
         {
-            var settingsDict = new Dictionary<string, string>
+            var tab = Tabs.Contains(activeTab) ? activeTab : "profile";
+
+            if (!TimeSpan.TryParse(model.OpenTime, out var open) || !TimeSpan.TryParse(model.CloseTime, out var close) || close <= open)
             {
-                { "ClinicName", model.ClinicName },
-                { "PracticeNumber", model.PracticeNumber },
-                { "PhoneNumber", model.PhoneNumber },
-                { "EmailAddress", model.EmailAddress },
-                { "Address", model.Address },
+                ModelState.AddModelError(nameof(model.CloseTime), "Closing time must be after opening time.");
+                tab = "hours";
+            }
+            if (model.SessionTimeoutMinutes < 15 || model.SessionTimeoutMinutes > 1440)
+            {
+                ModelState.AddModelError(nameof(model.SessionTimeoutMinutes), "Session timeout must be between 15 and 1440 minutes.");
+                tab = "security";
+            }
 
-                { "OpenTime", model.OpenTime },
-                { "CloseTime", model.CloseTime },
-                { "OperatingDays", model.OperatingDays },
+            if (!ModelState.IsValid)
+            {
+                ViewBag.ActiveTab = tab;
+                return View(model);
+            }
 
-                { "Require2FA", model.Require2FA.ToString().ToLower() },
-                { "SessionTimeoutMinutes", model.SessionTimeoutMinutes.ToString() },
+            var before = ToDictionary(Load());
+            var after = ToDictionary(model);
+            var changed = after.Where(p => before[p.Key] != p.Value).Select(p => p.Key).ToList();
 
-                { "EmailNotifications", model.EmailNotifications.ToString().ToLower() },
-                { "SmsNotifications", model.SmsNotifications.ToString().ToLower() }
-            };
+            if (changed.Count > 0)
+            {
+                _dbService.SaveSettings(after);
+                _dbService.LogAuditByEmail(User.FindFirstValue(ClaimTypes.Email), "Settings Updated", "System", "Global",
+                    "Changed: " + string.Join(", ", changed));
+            }
 
-            _dbService.SaveSettings(settingsDict);
-
-            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "";
-            _dbService.LogAudit(userId, "Updated Settings", "System", "Global");
-
-            ViewBag.Success = "Settings saved successfully.";
-            ViewBag.ActiveTab = Request.Form["ActiveTab"].ToString() ?? "profile";
-
-            return View(model);
+            TempData["Success"] = changed.Count > 0 ? "Settings saved successfully." : "There was nothing to change.";
+            TempData["ActiveTab"] = tab;
+            return RedirectToAction("Index");
         }
+
+        private SettingsViewModel Load()
+        {
+            var s = _dbService.GetSettings();
+            var d = new SettingsViewModel(); // supplies the defaults
+
+            return new SettingsViewModel
+            {
+                ClinicName = s.GetValueOrDefault("ClinicName", d.ClinicName),
+                PracticeNumber = s.GetValueOrDefault("PracticeNumber", d.PracticeNumber),
+                PhoneNumber = s.GetValueOrDefault("PhoneNumber", d.PhoneNumber),
+                EmailAddress = s.GetValueOrDefault("EmailAddress", d.EmailAddress),
+                Address = s.GetValueOrDefault("Address", d.Address),
+                OpenTime = s.GetValueOrDefault("OpenTime", d.OpenTime),
+                CloseTime = s.GetValueOrDefault("CloseTime", d.CloseTime),
+                OperatingDays = s.GetValueOrDefault("OperatingDays", d.OperatingDays),
+                Require2FA = bool.TryParse(s.GetValueOrDefault("Require2FA"), out var twoFactor) ? twoFactor : d.Require2FA,
+                SessionTimeoutMinutes = int.TryParse(s.GetValueOrDefault("SessionTimeoutMinutes"), out var minutes) ? minutes : d.SessionTimeoutMinutes,
+                EmailNotifications = bool.TryParse(s.GetValueOrDefault("EmailNotifications"), out var email) ? email : d.EmailNotifications,
+                SmsNotifications = bool.TryParse(s.GetValueOrDefault("SmsNotifications"), out var sms) ? sms : d.SmsNotifications
+            };
+        }
+
+        private static Dictionary<string, string> ToDictionary(SettingsViewModel m) => new()
+        {
+            { "ClinicName", Clean(m.ClinicName) },
+            { "PracticeNumber", Clean(m.PracticeNumber) },
+            { "PhoneNumber", Clean(m.PhoneNumber) },
+            { "EmailAddress", Clean(m.EmailAddress) },
+            { "Address", Clean(m.Address) },
+            { "OpenTime", Clean(m.OpenTime) },
+            { "CloseTime", Clean(m.CloseTime) },
+            { "OperatingDays", Clean(m.OperatingDays) },
+            { "Require2FA", m.Require2FA.ToString().ToLower() },
+            { "SessionTimeoutMinutes", m.SessionTimeoutMinutes.ToString() },
+            { "EmailNotifications", m.EmailNotifications.ToString().ToLower() },
+            { "SmsNotifications", m.SmsNotifications.ToString().ToLower() }
+        };
+
+        private static string Clean(string? value) => (value ?? "").Trim().Replace("\r\n", "\n");
     }
 }

@@ -2,6 +2,10 @@
 @{
     ViewData["Title"] = "Patients";
     Layout = "_ReceptionistLayout";
+    string? filter = ViewBag.CurrentFilter;
+    int pageNumber = ViewBag.PageNumber;
+    int totalPages = ViewBag.TotalPages;
+    bool openRegister = ViewBag.OpenRegister;
 }
 
 <div id="patients-page">
@@ -11,129 +15,142 @@
             <h1>Patients</h1>
             <p>Manage profiles, contact details, and care access.</p>
         </div>
-        <button class="btn-primary" onclick="openPatientModal()">+ Register patient</button>
+        <button type="button" class="btn-primary" onclick="openPatientModal()">+ Register patient</button>
     </div>
 
+    <partial name="_ReceptionAlerts" />
+
+    @if (TempData["TempPassword"] is string tempPassword)
+    {
+        <div style="background:#fef3c7; color:#92400e; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+            Temporary password (shown once, give it to the patient now):
+            <strong id="temp-password" style="font-family:monospace; font-size:16px;">@tempPassword</strong>
+            <button type="button" class="btn-secondary" style="padding:4px 10px; margin-left:8px;" onclick="copyPassword(this)">Copy</button>
+        </div>
+    }
+
     <div class="table-container">
-        <div class="table-header" style="display: flex; justify-content: space-between; align-items: center;">
+        <div class="table-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <span class="record-count">@ViewBag.TotalRecords records</span>
 
-            <span class="record-count">@(Model?.Count ?? 0) records</span>
-
-            <!-- SEARCH FORM -->
             <form method="get" asp-action="Index" style="display: flex; gap: 8px; align-items: center;">
                 <div class="search-bar" style="width: 250px; padding: 8px 12px; margin: 0;">
-                    <svg width="16" height="16" fill="none" stroke="var(--text-muted)" stroke-width="2" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                    <input type="text" name="searchString" value="@ViewBag.CurrentFilter" placeholder="Search name, email..." style="font-size: 13px;">
+                    <input type="text" name="searchString" value="@filter" placeholder="Search name, email, number..." style="font-size: 13px;" />
                 </div>
                 <button type="submit" class="btn-secondary" style="padding: 8px 12px;">Search</button>
-                @if (!string.IsNullOrEmpty(ViewBag.CurrentFilter))
+                @if (!string.IsNullOrEmpty(filter))
                 {
                     <a asp-action="Index" class="btn-secondary" style="padding: 8px 12px; color: #dc2626;">Clear</a>
                 }
             </form>
 
             <div class="table-actions">
-                <!-- Export PDF Button -->
-                <a asp-action="ExportPdf" class="btn-secondary" style="text-decoration: none; padding: 8px 12px;">
-                    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="margin-right: 4px;"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-                    Export PDF
-                </a>
+                <a asp-action="ExportPdf" asp-route-searchString="@filter" class="btn-secondary" style="text-decoration: none; padding: 8px 12px;">⬇ Export PDF</a>
             </div>
         </div>
 
         <table class="data-table">
             <thead>
                 <tr>
-                    <th style="width: 30%;">PATIENT</th>
-                    <th style="width: 20%;">PATIENT NUMBER</th>
+                    <th style="width: 27%;">PATIENT</th>
+                    <th style="width: 15%;">PATIENT NUMBER</th>
                     <th style="width: 25%;">CONTACT</th>
-                    <th style="width: 15%;">DATE OF BIRTH</th>
-                    <th style="width: 10%;">STATUS</th>
-                    <th style="width: 5%;"></th>
+                    <th style="width: 13%;">DATE OF BIRTH</th>
+                    <th style="width: 20%;"></th>
                 </tr>
             </thead>
             <tbody>
-                @if (Model == null || !Model.Any())
+                @if (!Model.Any())
                 {
                     <tr>
-                        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 32px;">
+                        <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 32px;">
                             No patients found matching your criteria.
                         </td>
                     </tr>
                 }
-                else
+                @foreach (var patient in Model)
                 {
-                    @foreach (var patient in Model)
-                    {
-                        <tr>
-                            <td>
-                                <div class="patient-cell">
-                                    <span class="avatar-sm @patient.AvatarColorClass">@patient.AvatarInitials</span>
-                                    <span class="name">@patient.FullName</span>
-                                </div>
-                            </td>
-                            <td>@patient.PatientNumber</td>
-                            <td>
-                                <div style="display: flex; flex-direction: column;">
-                                    <span>@patient.Email</span>
-                                    <span style="font-size: 11px; color: var(--text-muted);">@patient.PhoneNumber</span>
-                                </div>
-                            </td>
-                            <td>@patient.DateOfBirth</td>
-                            <td><span class="badge success">@patient.Status</span></td>
-                            <td class="action-arrow" style="cursor: pointer;" onclick="openHistoryModal(@patient.PatientId)">
-                                &rarr;
-                            </td>
-                        </tr>
-                    }
+                    <tr>
+                        <td>
+                            <div class="patient-cell">
+                                <span class="avatar-sm @patient.AvatarColorClass">@patient.AvatarInitials</span>
+                                <span class="name">@patient.FullName</span>
+                                @if (patient.Allergies != "None")
+                                {
+                                    <span class="badge danger" title="@patient.Allergies">⚠ Allergy</span>
+                                }
+                            </div>
+                        </td>
+                        <td>@patient.PatientNumber</td>
+                        <td>
+                            <div style="display: flex; flex-direction: column;">
+                                <span>@patient.Email</span>
+                                <span style="font-size: 11px; color: var(--text-muted);">@patient.PhoneNumber</span>
+                            </div>
+                        </td>
+                        <td>@patient.DateOfBirth</td>
+                        <td style="white-space:nowrap;">
+                            <button type="button" class="btn-secondary" style="padding:4px 10px;" onclick="openHistoryModal(@patient.PatientId)">History</button>
+                            <a asp-controller="ReceptionAppointments" asp-action="Index" asp-route-patientId="@patient.PatientId" class="btn-primary" style="padding:4px 10px; text-decoration:none;">Book</a>
+                        </td>
+                    </tr>
                 }
             </tbody>
         </table>
+
+        @if (totalPages > 1)
+        {
+            <div style="display:flex; justify-content:flex-end; align-items:center; gap:8px; padding:12px;">
+                @if (pageNumber > 1)
+                {
+                    <a asp-action="Index" asp-route-searchString="@filter" asp-route-pageNumber="@(pageNumber - 1)" class="btn-secondary" style="text-decoration:none;">&lsaquo; Previous</a>
+                }
+                <span>Page @pageNumber of @totalPages</span>
+                @if (pageNumber < totalPages)
+                {
+                    <a asp-action="Index" asp-route-searchString="@filter" asp-route-pageNumber="@(pageNumber + 1)" class="btn-secondary" style="text-decoration:none;">Next &rsaquo;</a>
+                }
+            </div>
+        }
     </div>
 </div>
 
-<!-- ============ REGISTER PATIENT MODAL ============ -->
+<!-- REGISTER PATIENT -->
 <div class="modal-backdrop" id="patient-modal" style="display: none;">
     <div class="modal">
         <div class="modal-header">
             <h3>Register New Patient</h3>
-            <button class="modal-close" onclick="closePatientModal()">&times;</button>
+            <button type="button" class="modal-close" onclick="closePatientModal()">&times;</button>
         </div>
-
         <form method="post" asp-action="Register">
             <div class="modal-body">
                 <div class="form-row">
                     <div class="form-group-custom">
                         <label>First Name</label>
-                        <input type="text" name="firstName" placeholder="First Name" required>
+                        <input type="text" name="firstName" maxlength="100" placeholder="First Name" required />
                     </div>
                     <div class="form-group-custom">
                         <label>Last Name</label>
-                        <input type="text" name="lastName" placeholder="Last Name" required>
+                        <input type="text" name="lastName" maxlength="100" placeholder="Last Name" required />
                     </div>
                 </div>
-
                 <div class="form-group-custom">
                     <label>Email Address</label>
-                    <input type="email" name="email" placeholder="patient@example.com" required>
+                    <input type="email" name="email" maxlength="256" placeholder="patient@example.com" required />
                 </div>
-
                 <div class="form-group-custom">
                     <label>Phone Number</label>
-                    <input type="text" name="phone" placeholder="082 123 4567">
+                    <input type="tel" name="phone" maxlength="20" pattern="[0-9+\(\)\s\-]{7,20}" placeholder="082 123 4567" />
                 </div>
-
                 <div class="form-group-custom">
                     <label>Date of Birth</label>
-                    <input type="date" name="dob" required>
+                    <input type="date" name="dob" min="@DateTime.Today.AddYears(-120).ToString("yyyy-MM-dd")" max="@DateTime.Today.ToString("yyyy-MM-dd")" required />
                 </div>
-
                 <div class="form-group-custom">
                     <label>Allergies</label>
-                    <input type="text" name="allergies" placeholder="e.g. Penicillin, Peanuts (or leave blank)">
+                    <input type="text" name="allergies" maxlength="500" placeholder="e.g. Penicillin, Peanuts (or leave blank)" />
                 </div>
             </div>
-
             <div class="modal-footer">
                 <button type="button" class="btn-secondary" onclick="closePatientModal()">Cancel</button>
                 <button type="submit" class="btn-primary">Register Patient</button>
@@ -142,42 +159,44 @@
     </div>
 </div>
 
-<!-- ============ HISTORY MODAL CONTAINER ============ -->
+<!-- HISTORY -->
 <div class="modal-backdrop" id="history-modal" style="display: none;">
-    <div class="modal" id="history-modal-content" style="max-width: 600px;">
-        <!-- Content will be injected here via JS -->
-    </div>
+    <div class="modal" id="history-modal-content" style="max-width: 600px;"></div>
 </div>
 
 @section Scripts {
     <script>
-        function openPatientModal() {
-            document.getElementById('patient-modal').style.display = 'flex';
-        }
-
-        function closePatientModal() {
-            document.getElementById('patient-modal').style.display = 'none';
-        }
+        function openPatientModal() { document.getElementById('patient-modal').style.display = 'flex'; }
+        function closePatientModal() { document.getElementById('patient-modal').style.display = 'none'; }
+        function closeHistoryModal() { document.getElementById('history-modal').style.display = 'none'; }
 
         function openHistoryModal(patientId) {
-            document.getElementById('history-modal-content').innerHTML = '<div style="padding:40px; text-align:center; color: var(--text-muted);">Loading history...</div>';
+            var content = document.getElementById('history-modal-content');
+            content.innerHTML = '<div style="padding:40px; text-align:center; color: var(--text-muted);">Loading history...</div>';
             document.getElementById('history-modal').style.display = 'flex';
 
-            fetch(`/ReceptionPatients/GetPatientHistory?id=${patientId}`)
-                .then(response => {
-                    if (!response.ok) throw new Error('Network response was not ok');
+            fetch('@Url.Action("GetPatientHistory")?id=' + encodeURIComponent(patientId))
+                .then(function (response) {
+                    if (!response.ok) throw new Error('Request failed');
                     return response.text();
                 })
-                .then(html => {
-                    document.getElementById('history-modal-content').innerHTML = html;
-                })
-                .catch(error => {
-                    document.getElementById('history-modal-content').innerHTML = '<div style="padding:40px; text-align:center; color:red;">Error loading history.</div>';
+                .then(function (html) { content.innerHTML = html; })
+                .catch(function () {
+                    content.innerHTML = '<div style="padding:40px; text-align:center; color:red;">Error loading history.</div>' +
+                        '<div class="modal-footer"><button type="button" class="btn-secondary" onclick="closeHistoryModal()">Close</button></div>';
                 });
         }
 
-        function closeHistoryModal() {
-            document.getElementById('history-modal').style.display = 'none';
+        function copyPassword(button) {
+            if (!navigator.clipboard) return;
+            navigator.clipboard.writeText(document.getElementById('temp-password').textContent)
+                .then(function () { button.textContent = 'Copied'; });
         }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') { closePatientModal(); closeHistoryModal(); }
+        });
+
+        if (@(openRegister ? "true" : "false")) openPatientModal();
     </script>
 }

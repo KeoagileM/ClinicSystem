@@ -2,14 +2,10 @@
 @inject DatabaseService DbService
 
 @{
-    // 1. Get Logged-in Admin Info
-    var userEmail = User.FindFirstValue(ClaimTypes.Email) ?? "admin@clinic360.co.za";
-    var rawName = userEmail.Split('@')[0];
-    var displayName = char.ToUpper(rawName[0]) + rawName.Substring(1);
-
-    // 2. Get Unread Notifications (In case Admins receive messages)
-    var notifications = DbService.GetNotificationsByEmail(userEmail);
-    var unreadNotificationCount = notifications.Count(n => !n.IsRead);
+    var userEmail = User.FindFirstValue(ClaimTypes.Email) ?? "";
+    var displayName = DbService.GetUserDisplayName(userEmail);
+    var initial = string.IsNullOrWhiteSpace(displayName) ? "A" : displayName.Substring(0, 1).ToUpper();
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
 }
 
 <!DOCTYPE html>
@@ -30,8 +26,8 @@
 
     <aside class="sidebar sidebar-admin">
         <div class="brand" style="padding: 16px 24px; height: auto;">
-            <a asp-controller="Reception" asp-action="Overview" class="brand-logo" style="text-decoration: none;">
-                <img src="~/images/Analysis output 1.png" alt="PulsePoint Logo" />
+            <a asp-controller="Home" asp-action="Index" class="brand-logo" style="text-decoration: none;">
+                <img src="~/images/Analysis output 1.png" alt="Clinic360 logo" />
             </a>
         </div>
 
@@ -40,48 +36,45 @@
         <div class="nav-section">
             <p class="nav-title">Workspace</p>
 
-            <a class="nav-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index">
+            <a class="nav-item @(controller == "Home" ? "active" : "")" asp-controller="Home" asp-action="Index">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
                 Overview
             </a>
 
             <p class="nav-title nav-group">Operations</p>
 
-            <a class="nav-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "Staff" ? "active" : "")" asp-controller="Staff" asp-action="Index">
+            <a class="nav-item @(controller == "Staff" ? "active" : "")" asp-controller="Staff" asp-action="Index">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
                 Staff &amp; doctors
             </a>
 
-            <a class="nav-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "Reports" ? "active" : "")" asp-controller="Reports" asp-action="Index">
+            <a class="nav-item @(controller == "Reports" ? "active" : "")" asp-controller="Reports" asp-action="Index">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
                 Reports
             </a>
 
             <p class="nav-title nav-group">System</p>
 
-            <a class="nav-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "AuditLogs" ? "active" : "")" asp-controller="AuditLogs" asp-action="Index">
+            <a class="nav-item @(controller == "AuditLogs" ? "active" : "")" asp-controller="AuditLogs" asp-action="Index">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
                 Audit log
             </a>
 
-            <a class="nav-item @(ViewContext.RouteData.Values["controller"]?.ToString() == "Settings" ? "active" : "")" asp-controller="Settings" asp-action="Index">
+            <a class="nav-item @(controller == "Settings" ? "active" : "")" asp-controller="Settings" asp-action="Index">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
                 Settings
             </a>
         </div>
 
         <div class="sidebar-bottom">
-            <div class="help-box">
-                <h4>Need some help?</h4>
-                <p>Browse setup guides and clinic workflows.</p>
-                <a href="#" class="help-link">View help centre &rarr;</a>
+            <div class="sidebar-quick">
+                <h5>Quick actions</h5>
+                <a asp-controller="Staff" asp-action="Index" asp-route-add="true">Add staff member</a>
+                <a asp-controller="AuditLogs" asp-action="Index">Review audit log</a>
             </div>
 
             <div class="user-profile">
-                <!-- Dynamic Avatar Initial -->
-                <div class="avatar" style="background: #dcfce7; color: #16a34a;">
-                    @(displayName.Length > 0 ? displayName.Substring(0, 1).ToUpper() : "A")
-                </div>
+                <div class="avatar" style="background: #dcfce7; color: #16a34a;">@initial</div>
                 <div class="user-info">
                     <h4>@displayName</h4>
                     <p>Administrator</p>
@@ -98,9 +91,6 @@
     <main class="main-content">
         <header class="topbar" style="justify-content: flex-end;">
             <div class="topbar-right" style="gap: 20px;">
-
-
-                <!-- Dynamic Date Display -->
                 <div class="date-display" style="border-left: none; padding-left: 0;">
                     @DateTime.Now.ToString("dddd")
                     <strong>@DateTime.Now.ToString("dd MMMM yyyy")</strong>

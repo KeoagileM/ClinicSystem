@@ -1,7 +1,7 @@
-﻿using Clinic360.Services;
+﻿using System.Security.Claims;
+using Clinic360.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
 
 namespace Clinic360.Controllers
 {
@@ -15,21 +15,22 @@ namespace Clinic360.Controllers
             _dbService = dbService;
         }
 
-        public IActionResult Index(DateTime? date)
+        /// <param name="date">Day to show (list view) or any day inside the week to show (calendar view).</param>
+        /// <param name="view">"list" (default) or "calendar".</param>
+        public IActionResult Index(DateTime? date, string? view)
         {
-            var targetDate = date ?? DateTime.Today;
+            var targetDate = (date ?? DateTime.Today).Date;
             var email = User.FindFirstValue(ClaimTypes.Email) ?? "";
 
-            // 1. Get all appointments for this specific doctor (Read-only)
             var appointments = _dbService.GetAppointmentsByDoctorEmail(email, targetDate);
 
-            // 2. Get weekly appointments for the calendar view
+            // Monday-based week; end date is exclusive.
             var startOfWeek = targetDate.AddDays(-1 * ((7 + (targetDate.DayOfWeek - DayOfWeek.Monday)) % 7));
             var endOfWeek = startOfWeek.AddDays(7);
-            var weeklyAppointments = _dbService.GetAppointmentsForWeekByDoctorEmail(email, startOfWeek, endOfWeek);
 
             ViewBag.SelectedDate = targetDate;
-            ViewBag.WeeklyAppointments = weeklyAppointments;
+            ViewBag.View = view == "calendar" ? "calendar" : "list";
+            ViewBag.WeeklyAppointments = _dbService.GetAppointmentsForWeekByDoctorEmail(email, startOfWeek, endOfWeek);
 
             return View(appointments);
         }

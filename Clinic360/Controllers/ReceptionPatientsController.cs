@@ -1,6 +1,9 @@
 ﻿using Clinic360.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using System.Text.RegularExpressions;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -17,44 +20,81 @@ namespace Clinic360.Controllers
             _dbService = dbService;
         }
 
-        public IActionResult Index(string searchString)
+        private const int PageSize = 10;
+
+        public IActionResult Index(string? searchString, int pageNumber = 1, bool register = false)
         {
-            // Pass the search string to the database method
             var patients = _dbService.GetPatients(searchString);
+            var totalPages = Math.Max(1, (int)Math.Ceiling(patients.Count / (double)PageSize));
+            pageNumber = Math.Clamp(pageNumber, 1, totalPages);
 
-            // Keep the search text in the view so the user doesn't lose it on page reload
             ViewBag.CurrentFilter = searchString;
+            ViewBag.TotalRecords = patients.Count;
+            ViewBag.PageNumber = pageNumber;
+            ViewBag.TotalPages = totalPages;
+            ViewBag.OpenRegister = register;
 
-            return View(patients);
+            return View(patients.Skip((pageNumber - 1) * PageSize).Take(PageSize).ToList());
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public IActionResult Register(string firstName, string lastName, string email, string phone, DateTime dob, string allergies)
         {
-            if (!string.IsNullOrEmpty(email))
+            firstName = firstName?.Trim() ?? "";
+            lastName = lastName?.Trim() ?? "";
+            email = email?.Trim() ?? "";
+            phone = phone?.Trim() ?? "";
+            allergies = allergies?.Trim() ?? "";
+
+            string? error = null;
+            if (firstName.Length == 0 || lastName.Length == 0 || firstName.Length > 100 || lastName.Length > 100)
+                error = "First and last name are required (up to 100 characters each).";
+            else if (email.Length > 256 || !new EmailAddressAttribute().IsValid(email))
+                error = "Please enter a valid email address.";
+            else if (phone.Length > 0 && !Regex.IsMatch(phone, @"^[0-9+() \-]{7,20}$"))
+                error = "Please enter a valid phone number.";
+            else if (dob > DateTime.Today || dob < DateTime.Today.AddYears(-120))
+                error = "Please enter a valid date of birth.";
+            else if (allergies.Length > 500)
+                error = "Allergies may be up to 500 characters.";
+            else if (_dbService.EmailExists(email))
+                error = "A user with this email address already exists.";
+
+            if (error != null)
             {
-                _dbService.RegisterPatient(firstName, lastName, email, phone, dob, allergies);
+                TempData["Error"] = error;
+                return RedirectToAction("Index", new { register = true });
             }
+
+            var tempPassword = _dbService.RegisterPatient(firstName, lastName, email, phone, dob, allergies);
+
+            _dbService.LogAuditByEmail(User.FindFirstValue(ClaimTypes.Email), "Patient Registered", "Patient", email,
+                $"{firstName} {lastName}");
+
+            TempData["Success"] = $"{firstName} {lastName} was registered.";
+            TempData["TempPassword"] = tempPassword;
             return RedirectToAction("Index");
         }
 
         [HttpGet]
         public IActionResult GetPatientHistory(int id)
         {
-            var patients = _dbService.GetPatients();
-            var patient = patients.FirstOrDefault(p => p.PatientId == id);
-
+            var patient = _dbService.GetPatients().FirstOrDefault(p => p.PatientId == id);
             if (patient == null) return NotFound();
 
             patient.Appointments = _dbService.GetAppointmentsByPatientId(id);
             return PartialView("_PatientHistoryModal", patient);
         }
 
-        // NEW: Export PDF Action
         [HttpGet]
-        public IActionResult ExportPdf()
+        public IActionResult ExportPdf(string? searchString)
         {
-            var patients = _dbService.GetPatients();
+            // Exports what the receptionist is currently searching for
+            var patients = _dbService.GetPatients(searchString);
+
+            _dbService.LogAuditByEmail(User.FindFirstValue(ClaimTypes.Email), "Patient Directory Exported", "Report", "PDF",
+                $"{patients.Count} patient(s)");
 
             // QuestPDF Setup
             QuestPDF.Settings.License = LicenseType.Community;
@@ -105,7 +145,7 @@ namespace Clinic360.Controllers
                     columns.RelativeColumn(2);   // Name
                     columns.RelativeColumn(2);   // Patient No.
                     columns.RelativeColumn(3);   // Email
-                    columns.RelativeColumn(1.5f); // DOB
+                    columns.RelativeColumn(1.8f); // DOB
                 });
 
                 // Header

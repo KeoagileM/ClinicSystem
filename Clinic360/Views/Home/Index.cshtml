@@ -6,18 +6,25 @@
 
 <div id="overview-page">
 
-    <!-- UNIQUE HERO BANNER -->
-    <div style="background: linear-gradient(135deg, var(--navy) 0%, var(--primary) 100%); border-radius: var(--radius-lg); padding: 40px; color: white; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 20px rgba(10, 25, 62, 0.15);">
+    <div class="hero-banner">
         <div>
-            <p style="font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; opacity: 0.8; margin-bottom: 8px;">SYSTEM ADMINISTRATION</p>
-            <h1 style="font-size: 32px; font-weight: 700; margin-bottom: 12px;">Welcome back, @ViewBag.AdminName.</h1>
-            <p style="font-size: 15px; opacity: 0.9; max-width: 500px; line-height: 1.5;">Clinic360 is operating normally. You have full administrative access to staff, reports, and system settings.</p>
+            <p class="hero-kicker">SYSTEM ADMINISTRATION</p>
+            <h1>Welcome back, @ViewBag.AdminName.</h1>
+            <p>You have full administrative access to staff, reports, the audit log and system settings.</p>
         </div>
-        <div style="display: flex; gap: 12px;">
-            <a asp-controller="Reports" asp-action="Index" class="btn-white" style="background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.2); padding: 12px 24px; border-radius: 8px; font-weight: 600; text-decoration: none;">View Reports</a>
-            <a asp-controller="Staff" asp-action="Index" class="btn-white" style="background: white; color: var(--navy); padding: 12px 24px; border-radius: 8px; font-weight: 600; text-decoration: none;">Manage Staff</a>
+        <div class="hero-actions">
+            <a asp-controller="Reports" asp-action="Index" class="btn-hero">View Reports</a>
+            <a asp-controller="Staff" asp-action="Index" class="btn-hero solid">Manage Staff</a>
         </div>
     </div>
+
+    @if ((int)ViewBag.FailedToday > 0)
+    {
+        <div class="alert alert-warning">
+            @ViewBag.FailedToday failed sign-in attempt(s) today.
+            <a asp-controller="AuditLogs" asp-action="Index" asp-route-actionName="Failed Sign-in" asp-route-from="@DateTime.Today.ToString("yyyy-MM-dd")">Review</a>
+        </div>
+    }
 
     <!-- ADMIN STATS GRID -->
     <div class="stats-grid">
@@ -53,7 +60,7 @@
             <div class="stat-details">
                 <p>Active Staff Accounts</p>
                 <h2>@Model.ActiveStaff</h2>
-                <span class="trend up">Doctors & Reception</span>
+                <span class="trend up">Excludes patient accounts</span>
             </div>
         </div>
 
@@ -63,9 +70,9 @@
                 <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
             </div>
             <div class="stat-details">
-                <p>System Status</p>
-                <h2 style="color: var(--primary);">Online</h2>
-                <span class="trend neutral">All services running</span>
+                <p>Events today</p>
+                <h2>@ViewBag.EventsToday</h2>
+                <span class="trend neutral">Recorded in the audit log</span>
             </div>
         </div>
     </div>
@@ -78,7 +85,7 @@
             <div class="card-header">
                 <div>
                     <h3>System Audit Trail</h3>
-                    <p>Real-time log of critical system events</p>
+                    <p>The five most recent events</p>
                 </div>
                 <a asp-controller="AuditLogs" asp-action="Index" class="view-all">View full log &rarr;</a>
             </div>
@@ -92,14 +99,16 @@
                 {
                     @foreach (var log in Model.RecentActivity)
                     {
-                        var color = log.Action.Contains("Created") ? "#16a34a" : (log.Action.Contains("Deactivated") ? "#dc2626" : "#0284c7");
-                        <div class="agenda-item" style="border-left: 3px solid @color; padding-left: 13px; margin-left: -16px; margin-right: -16px; padding-right: 16px;">
-                            <div class="agenda-time" style="width: 80px; font-size: 11px;">
+                        var color = log.Action.Contains("Created") || log.Action.Contains("Done") ? "var(--success)"
+                        : log.Action.Contains("Failed") || log.Action.Contains("Deactivated") || log.Action.Contains("Cancelled") ? "var(--danger)"
+                        : "var(--info)";
+                        <div class="agenda-item" style="border-left-color: @color;">
+                            <div class="agenda-time">
                                 @log.Timestamp.ToString("HH:mm")
                                 <div style="color: var(--text-muted); font-weight: 400;">@log.Timestamp.ToString("dd MMM")</div>
                             </div>
                             <div class="agenda-info">
-                                <span class="name" style="font-weight: 600;">@log.Action</span>
+                                <span class="name">@log.Action</span>
                                 <span class="reason">By @log.UserName • @log.EntityType (@log.EntityId)</span>
                             </div>
                         </div>

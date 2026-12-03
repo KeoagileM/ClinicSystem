@@ -3,12 +3,20 @@
 <div class="modal-header">
     <div>
         <h3 style="margin-bottom: 4px;">@Model.FullName</h3>
-        <p style="font-size: 12px; color: var(--text-muted);">@Model.PatientNumber • @Model.Email</p>
+        <p style="font-size: 12px; color: var(--text-muted);">@Model.PatientNumber • @Model.Email • @Model.PhoneNumber</p>
+        <p style="font-size: 12px; color: var(--text-muted);">Born @Model.DateOfBirth</p>
     </div>
-    <button class="modal-close" onclick="closeHistoryModal()">&times;</button>
+    <button type="button" class="modal-close" onclick="closeHistoryModal()">&times;</button>
 </div>
 
 <div class="modal-body" style="max-height: 60vh; overflow-y: auto;">
+    @if (!string.IsNullOrEmpty(Model.Allergies) && Model.Allergies != "None")
+    {
+        <div style="background:#fee2e2; color:#991b1b; padding:10px 12px; border-radius:8px; margin-bottom:16px; font-size:13px;">
+            ⚠ Allergies: @Model.Allergies
+        </div>
+    }
+
     <h4 style="font-size: 14px; font-weight: 600; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
         Appointment History
     </h4>
@@ -16,9 +24,6 @@
     @if (Model.Appointments == null || !Model.Appointments.Any())
     {
         <div style="text-align: center; padding: 32px 0;">
-            <div style="width: 48px; height: 48px; border-radius: 50%; background: #f1f5f9; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px;">
-                <svg width="24" height="24" fill="none" stroke="#94a3b8" stroke-width="2" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-            </div>
             <p style="color: var(--text-muted); font-size: 14px;">No appointment history found.</p>
             <p style="color: var(--text-muted); font-size: 12px;">This patient has not booked any appointments yet.</p>
         </div>
@@ -28,39 +33,17 @@
         <div class="agenda-list">
             @foreach (var appt in Model.Appointments)
             {
-                <div class="agenda-item" style="border-bottom: 1px solid #f1f5f9; padding: 12px 0;">
-                    <div class="agenda-time" style="width: 80px; font-size: 12px;">
+                <div class="agenda-item" style="display:flex; align-items:center; border-bottom: 1px solid #f1f5f9; padding: 12px 0;">
+                    <div class="agenda-time" style="width: 90px; font-size: 12px;">
                         <div style="font-weight: 600; color: #0f172a;">@appt.StartTime.ToString("dd MMM yyyy")</div>
                         <div style="color: var(--text-muted);">@appt.StartTime.ToString("HH:mm")</div>
                     </div>
-
                     <div style="width: 4px; height: 32px; border-radius: 2px; background: @appt.ColorHex; margin: 0 16px;"></div>
-
-                    <div class="agenda-info" style="flex: 1;">
+                    <div class="agenda-info" style="flex: 1; display:flex; flex-direction:column;">
                         <span class="name" style="font-weight: 600; font-size: 13px;">@appt.DoctorName</span>
                         <span class="reason" style="font-size: 12px; color: var(--text-muted);">@appt.Reason</span>
                     </div>
-
-                    <div class="agenda-status">
-                        @switch (appt.Status)
-                        {
-                            case "Completed":
-                                <span class="badge success" style="font-size: 11px;">✓ Completed</span>
-                                break;
-                            case "InProgress":
-                                <span class="badge info" style="font-size: 11px;">~ In progress</span>
-                                break;
-                            case "CheckedIn":
-                                <span class="badge warning" style="font-size: 11px;">⏱ Checked in</span>
-                                break;
-                            case "Cancelled":
-                                <span class="badge" style="background:#fee2e2; color:#dc2626; font-size: 11px;">✕ Cancelled</span>
-                                break;
-                            default:
-                                <span class="badge info" style="font-size: 11px;">○ Confirmed</span>
-                                break;
-                        }
-                    </div>
+                    <div class="agenda-status"><partial name="_StatusBadge" model="appt.Status" /></div>
                 </div>
             }
         </div>
@@ -68,5 +51,5 @@
 </div>
 
 <div class="modal-footer">
-    <button class="btn-secondary" onclick="closeHistoryModal()">Close</button>
+    <button type="button" class="btn-secondary" onclick="closeHistoryModal()">Close</button>
 </div>

@@ -3,89 +3,92 @@
     ViewData["Title"] = "Front Desk Overview";
     Layout = "_ReceptionistLayout";
 
-    // Calculate real stats from the database data
-    var totalToday = Model?.Count ?? 0;
-    var waitingCount = Model?.Count(a => a.Status == "CheckedIn") ?? 0;
-    var completedCount = Model?.Count(a => a.Status == "Completed") ?? 0;
+    var all = Model ?? new List<Clinic360.ViewModels.AppointmentViewModel>();
+    var active = all.Where(a => a.Status != "Cancelled").ToList();
+    var queue = all.Where(a => a.Status == "CheckedIn")
+                   .OrderBy(a => a.CheckedInAt ?? a.StartTime)
+                   .ToList();
+    var completedCount = all.Count(a => a.Status == "Completed");
+    var progress = active.Count == 0 ? 0 : completedCount * 100 / active.Count;
 
-    // Get only the patients in the queue
-    var queue = Model?.Where(a => a.Status == "CheckedIn").ToList() ?? new List<Clinic360.ViewModels.AppointmentViewModel>();
+    // Everything still to come (with 30 minutes grace for late arrivals)
+    var upcoming = active.Where(a => (a.Status == "Confirmed" || a.Status == "Requested")
+                                     && a.StartTime >= DateTimeOffset.Now.AddMinutes(-30))
+                         .OrderBy(a => a.StartTime)
+                         .ToList();
+    var next = upcoming.FirstOrDefault();
+    var overdue = all.Count(a => a.CanMarkNoShow && a.StartTime < DateTimeOffset.Now.AddMinutes(-30));
 }
 
 <div id="reception-overview">
     <div class="page-header">
         <div>
             <p class="nav-title" style="margin-bottom: 8px;">FRONT DESK</p>
-            <!-- Use ViewBag.UserName instead of hardcoded name -->
-            <h1>Good morning, @ViewBag.UserName.</h1>
-            <p>Patients waiting, today's appointments, and quick actions.</p>
+            <h1>@ViewBag.Greeting, @ViewBag.UserName.</h1>
+            <p>@DateTime.Today.ToString("dddd, dd MMMM yyyy") · Patients waiting, today's appointments, and quick actions.</p>
         </div>
         <div style="display: flex; gap: 12px;">
-            <a asp-controller="ReceptionPatients" asp-action="Index" class="btn-secondary" style="text-decoration: none;">Register patient</a>
+            <a asp-controller="ReceptionPatients" asp-action="Index" asp-route-register="true" class="btn-secondary" style="text-decoration: none;">Register patient</a>
             <a asp-controller="ReceptionAppointments" asp-action="Index" class="btn-primary" style="text-decoration: none;">+ New appointment</a>
         </div>
     </div>
 
-    <!-- DYNAMIC STATS GRID -->
+    <partial name="_ReceptionAlerts" />
+
     <div class="stats-grid">
         <div class="stat-card">
-            <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">
-                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                </svg>
-            </div>
+            <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">📅</div>
             <div class="stat-details">
                 <p>Appointments today</p>
-                <h2>@totalToday</h2>
-                <span class="trend up">Scheduled for today</span>
+                <h2>@active.Count</h2>
+                <span class="trend up">@upcoming.Count still to come</span>
             </div>
         </div>
-
         <div class="stat-card">
-            <div class="stat-icon" style="background: #fef3c7; color: #d97706;">
-                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                </svg>
-            </div>
+            <div class="stat-icon" style="background: #fef3c7; color: #d97706;">⏱</div>
             <div class="stat-details">
                 <p>Waiting now</p>
-                <h2>@waitingCount</h2>
-                <span class="trend warning">They need attention</span>
+                <h2>@queue.Count</h2>
+                <span class="trend warning">@(queue.Count == 0 ? "Queue is clear" : "They need attention")</span>
             </div>
         </div>
-
         <div class="stat-card">
-            <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">
-                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
-                </svg>
-            </div>
+            <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">✓</div>
             <div class="stat-details">
                 <p>Completed</p>
                 <h2>@completedCount</h2>
-                <span class="trend neutral">Seen by doctor</span>
+                <span class="trend neutral">@progress% of today's list</span>
             </div>
         </div>
-
         <div class="stat-card">
-            <div class="stat-icon" style="background: #f3e8ff; color: #9333ea;">
-                <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                </svg>
-            </div>
+            <div class="stat-icon" style="background: #f3e8ff; color: #9333ea;">＋</div>
             <div class="stat-details">
                 <p>New patients</p>
-                <h2>2</h2>
-                <span class="trend neutral">To be registered</span>
+                <h2>@ViewBag.NewPatients</h2>
+                <span class="trend neutral">Registered today</span>
             </div>
         </div>
     </div>
 
+    @if (next != null)
+    {
+        <div class="card" style="margin-bottom: 16px; padding: 16px;">
+            <strong>Next up:</strong>
+            @next.StartTime.ToString("HH:mm") · @next.PatientName with @next.DoctorName (@next.Reason)
+        </div>
+    }
+    @if (overdue > 0)
+    {
+        <div style="background:#fef3c7; color:#92400e; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+            @overdue appointment(s) are more than 30 minutes past their start time without a check-in.
+            <a asp-controller="ReceptionAppointments" asp-action="Index">Review</a>
+        </div>
+    }
+
     <div class="dashboard-grid">
-        <!-- TODAY'S SCHEDULE -->
         <div class="card">
             <div class="card-header">
-                <h3>Today's check-ins</h3>
+                <h3>Upcoming check-ins</h3>
                 <a asp-controller="ReceptionAppointments" asp-action="Index" class="view-all">View full schedule &rarr;</a>
             </div>
             <table class="data-table">
@@ -93,77 +96,53 @@
                     <tr><th>TIME</th><th>PATIENT</th><th>DOCTOR</th><th>STATUS</th><th></th></tr>
                 </thead>
                 <tbody>
-                    @if (Model == null || !Model.Any())
+                    @if (!upcoming.Any())
                     {
                         <tr>
                             <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">
-                                No appointments scheduled for today.
+                                No more patients to check in today.
                             </td>
                         </tr>
                     }
-                    else
+                    @foreach (var appt in upcoming.Take(6))
                     {
-                        // Show only the first 5 appointments for the overview
-                        @foreach (var appt in Model.Take(5))
-                        {
-                            <tr>
-                                <td>@appt.StartTime.ToString("HH:mm")</td>
-                                <td>
-                                    <div class="patient-cell">
-                                        <span class="avatar-sm @appt.AvatarColorClass">@appt.AvatarInitials</span>
-                                        <div class="patient-info">
-                                            <span class="name">@appt.PatientName</span>
-                                            <span class="id">@appt.PatientNumber</span>
-                                        </div>
+                        <tr>
+                            <td>@appt.StartTime.ToString("HH:mm")</td>
+                            <td>
+                                <div class="patient-cell">
+                                    <span class="avatar-sm @appt.AvatarColorClass">@appt.AvatarInitials</span>
+                                    <div class="patient-info">
+                                        <span class="name">@appt.PatientName</span>
+                                        <span class="id">@appt.PatientNumber</span>
                                     </div>
-                                </td>
-                                <td>
-                                    <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:@appt.ColorHex; margin-right:6px;"></span>
-                                    @appt.DoctorName
-                                </td>
-                                <td>
-                                    @switch (appt.Status)
-                                    {
-                                        case "Completed":
-                                            <span class="badge success">✓ Completed</span>
-                                            break;
-                                        case "InProgress":
-                                            <span class="badge info">~ In progress</span>
-                                            break;
-                                        case "CheckedIn":
-                                            <span class="badge warning">⏱ Checked in</span>
-                                            break;
-                                        case "Cancelled":
-                                            <span class="badge" style="background:#fee2e2; color:#dc2626;">✕ Cancelled</span>
-                                            break;
-                                        default:
-                                            <span class="badge info">○ Confirmed</span>
-                                            break;
-                                    }
-                                </td>
-                                <td>
-                                    @if (appt.Status == "Confirmed")
-                                    {
-                                        <form method="post" asp-controller="ReceptionAppointments" asp-action="UpdateStatus">
-                                            <input type="hidden" name="id" value="@appt.AppointmentId" />
-                                            <input type="hidden" name="status" value="CheckedIn" />
-                                            <input type="hidden" name="returnDate" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
-                                            <button type="submit" class="btn-primary" style="font-size:11px; padding:4px 8px;">Check in</button>
-                                        </form>
-                                    }
-                                </td>
-                            </tr>
-                        }
+                                </div>
+                            </td>
+                            <td>
+                                <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:@appt.ColorHex; margin-right:6px;"></span>
+                                @appt.DoctorName
+                            </td>
+                            <td><partial name="_StatusBadge" model="appt.Status" /></td>
+                            <td>
+                                @if (appt.CanCheckIn)
+                                {
+                                    <form method="post" asp-controller="ReceptionAppointments" asp-action="UpdateStatus">
+                                        <input type="hidden" name="id" value="@appt.AppointmentId" />
+                                        <input type="hidden" name="status" value="CheckedIn" />
+                                        <input type="hidden" name="returnTo" value="overview" />
+                                        <button type="submit" class="btn-primary" style="font-size:11px; padding:4px 8px;">Check in</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
                     }
                 </tbody>
             </table>
         </div>
 
-        <!-- WAITING QUEUE -->
         <div class="card">
             <div class="card-header">
                 <h3>Waiting queue</h3>
-                <span style="font-size: 13px; color: var(--text-muted);">@waitingCount patients</span>
+                <span style="font-size: 13px; color: var(--text-muted);">@queue.Count waiting</span>
             </div>
             <div class="queue-list">
                 @if (queue.Count == 0)
@@ -172,25 +151,33 @@
                         No patients currently waiting.
                     </div>
                 }
-                else
+                @for (var i = 0; i < queue.Count; i++)
                 {
-                    var counter = 1;
-                    @foreach (var appt in queue)
-                    {
-                        <div class="queue-item">
-                            <span class="queue-num">@counter.ToString("D2")</span>
-                            <span class="avatar-sm @appt.AvatarColorClass">@appt.AvatarInitials</span>
-                            <div class="queue-info">
-                                <h4>@appt.PatientName</h4>
-                                <p>Checked in @appt.StartTime.ToString("HH:mm")</p>
-                            </div>
-                            <span class="queue-time" style="color: #d97706; background: #fef3c7;">Waiting</span>
+                    var appt = queue[i];
+                    var wait = appt.WaitingMinutes;
+                    <div class="queue-item">
+                        <span class="queue-num">@((i + 1).ToString("D2"))</span>
+                        <span class="avatar-sm @appt.AvatarColorClass">@appt.AvatarInitials</span>
+                        <div class="queue-info">
+                            <h4>@appt.PatientName</h4>
+                            <p>@appt.DoctorName · booked @appt.StartTime.ToString("HH:mm")</p>
                         </div>
-                        counter++;
-                    }
+                        <span class="queue-time" style="color:@(wait >= 30 ? "#dc2626" : "#d97706"); background:@(wait >= 30 ? "#fee2e2" : "#fef3c7");">
+                            @(wait.HasValue ? $"{wait} min" : "Waiting")
+                        </span>
+                    </div>
                 }
             </div>
             <a asp-controller="ReceptionAppointments" asp-action="Index" class="btn-secondary btn-full" style="text-align:center; text-decoration:none;">Open full queue &rarr;</a>
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        // Keep the queue current without the receptionist pressing refresh
+        setInterval(function () {
+            if (!document.hidden) window.location.reload();
+        }, 60000);
+    </script>
+}

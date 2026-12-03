@@ -18,13 +18,18 @@ else
             </div>
             <p>@record.Diagnosis</p>
 
-            @if (!string.IsNullOrEmpty(record.MedicationName))
-            {
-                <div class="history-details">
-                    <div><strong>Doctor</strong>@record.DoctorName</div>
-                    <div><strong>Prescription</strong>@record.MedicationName (@record.Quantity) - @record.DosageInstructions</div>
-                </div>
-            }
+            <div class="history-details">
+                <div><strong>Doctor</strong>@record.DoctorName</div>
+
+                @* Every prescribed item is shown, not just the first *@
+                @foreach (var item in record.Items)
+                {
+                    <div>
+                        <strong>Prescription</strong>
+                        @item.MedicationName (@item.Quantity)@(string.IsNullOrWhiteSpace(item.DosageInstructions) ? "" : " - " + item.DosageInstructions)
+                    </div>
+                }
+            </div>
         </div>
     }
 }

@@ -3,23 +3,24 @@
     ViewData["Title"] = "Appointments";
     Layout = "_ReceptionistLayout";
 
-    // Calendar Config
-    var startHour = 8;
-    var endHour = 18;
+    var selectedDate = (DateTime)ViewBag.SelectedDate;
+    var viewMode = (string)ViewBag.ViewMode;
+    var isWeek = viewMode == "week";
+    int? preselected = ViewBag.PreselectedPatient;
+    var weekly = (List<Clinic360.ViewModels.AppointmentViewModel>)ViewBag.WeeklyAppointments;
 
-    // LIST VIEW DATE LOGIC (Uses the URL date or defaults to today)
-    var selectedDate = ViewBag.SelectedDate != null ? (DateTime)ViewBag.SelectedDate : DateTime.Today;
-    var prevDate = selectedDate.AddDays(-1).ToString("yyyy-MM-dd");
-    var nextDate = selectedDate.AddDays(1).ToString("yyyy-MM-dd");
+    var step = isWeek ? 7 : 1;
+    var prevDate = selectedDate.AddDays(-step).ToString("yyyy-MM-dd");
+    var nextDate = selectedDate.AddDays(step).ToString("yyyy-MM-dd");
+    var startOfWeek = selectedDate.AddDays(-((7 + (selectedDate.DayOfWeek - DayOfWeek.Monday)) % 7));
 
-    // CALENDAR VIEW DATE LOGIC (Always shows the week of the selected date)
-    var startOfWeek = selectedDate.AddDays(-1 * ((7 + (selectedDate.DayOfWeek - DayOfWeek.Monday)) % 7));
+    // Grid grows if older bookings fall outside normal hours
+    var startHour = Math.Min(8, weekly.Select(a => a.StartTime.Hour).DefaultIfEmpty(8).Min());
+    var endHour = Math.Max(18, weekly.Select(a => a.StartTime.Hour).DefaultIfEmpty(18).Max());
 
-    // Mini Calendar Logic
     var firstOfMonth = new DateTime(selectedDate.Year, selectedDate.Month, 1);
-    int daysInMonth = DateTime.DaysInMonth(selectedDate.Year, selectedDate.Month);
-    int startDayOfWeek = (int)firstOfMonth.DayOfWeek;
-    startDayOfWeek = startDayOfWeek == 0 ? 6 : startDayOfWeek - 1;
+    var daysInMonth = DateTime.DaysInMonth(selectedDate.Year, selectedDate.Month);
+    var leadingBlanks = ((int)firstOfMonth.DayOfWeek + 6) % 7;
 }
 
 <div id="appointments-page">
@@ -29,60 +30,75 @@
             <h1>Appointments</h1>
             <p>Coordinate bookings, check-ins, and daily clinic flow.</p>
         </div>
-        <button class="btn-primary" onclick="openAppointmentModal()">+ New appointment</button>
+        <button type="button" class="btn-primary" onclick="openAppointmentModal()">+ New appointment</button>
     </div>
+
+    <partial name="_ReceptionAlerts" />
 
     <div class="page-controls">
-        <!-- Date Nav (Hidden in Calendar View) -->
-        <div class="date-nav" id="date-nav-container">
-            <a href="@Url.Action("Index", new { date = prevDate })" class="btn-secondary" style="text-decoration:none; padding: 10px 16px;">&lsaquo;</a>
-            <button class="btn-secondary date-btn">@selectedDate.ToString("dddd, dd MMMM yyyy")</button>
-            <a href="@Url.Action("Index", new { date = nextDate })" class="btn-secondary" style="text-decoration:none; padding: 10px 16px;">&rsaquo;</a>
+        <div class="date-nav" style="display:flex; gap:8px; align-items:center;">
+            <a href="@Url.Action("Index", new { date = prevDate, view = viewMode })" class="btn-secondary" style="text-decoration:none; padding: 10px 16px;">&lsaquo;</a>
+            <input type="date" id="jump-date" class="btn-secondary" value="@selectedDate.ToString("yyyy-MM-dd")" />
+            <a href="@Url.Action("Index", new { date = nextDate, view = viewMode })" class="btn-secondary" style="text-decoration:none; padding: 10px 16px;">&rsaquo;</a>
+            <a href="@Url.Action("Index", new { view = viewMode })" class="btn-secondary" style="text-decoration:none;">Today</a>
         </div>
         <div style="display: flex; gap: 12px; margin-left: auto;">
-            <button class="btn-secondary">Filter</button>
-            <button class="btn-secondary" id="toggle-view-btn" onclick="toggleView()">Week &#9662;</button>
+            <a href="@Url.Action("Index", new { date = selectedDate.ToString("yyyy-MM-dd"), view = "list" })" class="@(isWeek ? "btn-secondary" : "btn-primary")" style="text-decoration:none;">Day list</a>
+            <a href="@Url.Action("Index", new { date = selectedDate.ToString("yyyy-MM-dd"), view = "week" })" class="@(isWeek ? "btn-primary" : "btn-secondary")" style="text-decoration:none;">Week</a>
         </div>
     </div>
 
-    <!-- ========================================== -->
-    <!-- LIST VIEW (Default) -->
-    <!-- ========================================== -->
-    <div id="list-view">
-        <div class="stat-row">
-            <div class="stat-box"><p>All appointments</p><h3>@(Model?.Count ?? 0)</h3></div>
-            <div class="stat-box"><p>Checked in</p><h3>@(Model?.Count(a => a.Status == "CheckedIn") ?? 0)</h3></div>
-            <div class="stat-box"><p>Completed</p><h3>@(Model?.Count(a => a.Status == "Completed") ?? 0)</h3></div>
-            <div class="stat-box"><p>Cancelled</p><h3>@(Model?.Count(a => a.Status == "Cancelled") ?? 0)</h3></div>
-        </div>
+    @if (!isWeek)
+    {
+        <div id="list-view">
+            <div class="stat-row">
+                <div class="stat-box"><p>All appointments</p><h3>@Model.Count</h3></div>
+                <div class="stat-box"><p>Checked in</p><h3>@Model.Count(a => a.Status == "CheckedIn")</h3></div>
+                <div class="stat-box"><p>Completed</p><h3>@Model.Count(a => a.Status == "Completed")</h3></div>
+                <div class="stat-box"><p>Cancelled / no show</p><h3>@Model.Count(a => a.Status == "Cancelled" || a.Status == "NoShow")</h3></div>
+            </div>
 
-        <div class="table-container">
-            <h3>Daily Schedule</h3>
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th style="width: 10%;">TIME</th>
-                        <th style="width: 28%;">PATIENT</th>
-                        <th style="width: 22%;">APPOINTMENT</th>
-                        <th style="width: 18%;">DOCTOR</th>
-                        <th style="width: 14%;">STATUS</th>
-                        <th style="width: 8%;"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (Model == null || !Model.Any())
-                    {
+            <div class="table-container">
+                <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+                    <h3>Daily Schedule · @selectedDate.ToString("dddd, dd MMMM")</h3>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <input type="search" id="list-search" class="btn-secondary" placeholder="Search patient or reason..." />
+                        <select id="list-doctor" class="btn-secondary">
+                            <option value="">All doctors</option>
+                            @foreach (var doc in ViewBag.DoctorFilters)
+                            {
+                                <option value="@doc.DoctorId">@doc.DoctorName</option>
+                            }
+                        </select>
+                        <select id="list-status" class="btn-secondary">
+                            <option value="">All statuses</option>
+                            <option value="Requested">Requested</option>
+                            <option value="Confirmed">Confirmed</option>
+                            <option value="CheckedIn">Checked in</option>
+                            <option value="InProgress">In progress</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Cancelled">Cancelled</option>
+                            <option value="NoShow">No show</option>
+                        </select>
+                    </div>
+                </div>
+
+                <table class="data-table">
+                    <thead>
                         <tr>
-                            <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 32px;">
-                                No appointments scheduled for this day.
-                            </td>
+                            <th style="width: 10%;">TIME</th>
+                            <th style="width: 27%;">PATIENT</th>
+                            <th style="width: 22%;">APPOINTMENT</th>
+                            <th style="width: 18%;">DOCTOR</th>
+                            <th style="width: 15%;">STATUS</th>
+                            <th style="width: 8%;"></th>
                         </tr>
-                    }
-                    else
-                    {
+                    </thead>
+                    <tbody>
                         @foreach (var appt in Model)
                         {
-                            <tr data-id="@appt.AppointmentId">
+                            <tr class="appt-row" data-doctor="@appt.DoctorId" data-status="@appt.Status"
+                                data-search="@($"{appt.PatientName} {appt.PatientNumber} {appt.Reason}".ToLowerInvariant())">
                                 <td>@appt.StartTime.ToString("HH:mm")</td>
                                 <td>
                                     <div class="patient-cell">
@@ -98,316 +114,362 @@
                                     <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:@appt.ColorHex; margin-right:6px;"></span>
                                     @appt.DoctorName
                                 </td>
+                                <td><partial name="_StatusBadge" model="appt.Status" /></td>
                                 <td>
-                                    @switch (appt.Status)
+                                    @if (appt.CanReschedule || appt.CanCancel)
                                     {
-                                        case "Completed":
-                                            <span class="badge success">✓ Completed</span>
-                                            break;
-                                        case "InProgress":
-                                            <span class="badge info">~ In progress</span>
-                                            break;
-                                        case "CheckedIn":
-                                            <span class="badge warning">⏱ Checked in</span>
-                                            break;
-                                        case "Cancelled":
-                                            <span class="badge" style="background:#fee2e2; color:#dc2626;">✕ Cancelled</span>
-                                            break;
-                                        default:
-                                            <span class="badge info">○ Confirmed</span>
-                                            break;
+                                        <button type="button" class="btn-secondary action-menu" style="padding:4px 10px;"
+                                                data-id="@appt.AppointmentId"
+                                                data-date="@appt.StartTime.ToString("yyyy-MM-dd")"
+                                                data-time="@appt.StartTime.ToString("HH:mm")"
+                                                data-checkin="@(appt.CanCheckIn ? 1 : 0)"
+                                                data-undo="@(appt.CanUndoCheckIn ? 1 : 0)"
+                                                data-noshow="@(appt.CanMarkNoShow ? 1 : 0)"
+                                                data-reschedule="@(appt.CanReschedule ? 1 : 0)"
+                                                data-cancel="@(appt.CanCancel ? 1 : 0)"
+                                                onclick="openRowMenu(event, this)">
+                                            ...
+                                        </button>
                                     }
                                 </td>
-                                <td><span class="action-menu" data-status="@appt.Status" onclick="openRowMenu(this)">...</span></td>
                             </tr>
                         }
-                    }
-                </tbody>
-            </table>
+                        <tr id="no-rows" style="display:@(Model.Any() ? "none" : "table-row");">
+                            <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 32px;">
+                                No appointments to show.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
-    </div>
+    }
+    else
+    {
+        <div id="calendar-view">
+            <div class="calendar-layout">
+                <div class="calendar-sidebar">
+                    <div class="mini-calendar-header">
+                        <span>@selectedDate.ToString("MMMM yyyy")</span>
+                        <span>
+                            <a href="@Url.Action("Index", new { date = selectedDate.AddMonths(-1).ToString("yyyy-MM-dd"), view = "week" })" style="text-decoration:none; padding:0 6px;">&lsaquo;</a>
+                            <a href="@Url.Action("Index", new { date = selectedDate.AddMonths(1).ToString("yyyy-MM-dd"), view = "week" })" style="text-decoration:none; padding:0 6px;">&rsaquo;</a>
+                        </span>
+                    </div>
+                    <div class="mini-calendar-grid">
+                        <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
+                        @for (var i = 0; i < leadingBlanks; i++)
+                        {
+                            <span></span>
+                        }
+                        @for (var day = 1; day <= daysInMonth; day++)
+                        {
+                            var d = new DateTime(selectedDate.Year, selectedDate.Month, day);
+                            <a href="@Url.Action("Index", new { date = d.ToString("yyyy-MM-dd"), view = "week" })" style="text-decoration:none; color:inherit;">
+                                <span class="@(day == selectedDate.Day ? "active" : "")">@day</span>
+                            </a>
+                        }
+                    </div>
 
-    <!-- ========================================== -->
-    <!-- CALENDAR VIEW (Hidden by default) -->
-    <!-- ========================================== -->
-    <div id="calendar-view" style="display: none;">
-        <div class="calendar-layout">
-            <!-- Left Sidebar -->
-            <div class="calendar-sidebar">
-                <div class="mini-calendar-header">
-                    <span>@selectedDate.ToString("MMMM yyyy")</span>
-                    <span style="color: var(--text-muted); font-size: 12px;">&lsaquo; &rsaquo;</span>
-                </div>
-                <div class="mini-calendar-grid">
-                    <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
-
-                    @for (int i = 0; i < startDayOfWeek; i++)
-                    {
-                        <span></span>
-                    }
-
-                    @for (int day = 1; day <= daysInMonth; day++)
-                    {
-                        var isToday = (day == selectedDate.Day);
-                        <span class="@(isToday ? "active" : "")">@day</span>
-                    }
-                </div>
-
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                    <h4 style="font-size: 13px; font-weight: 600;">Doctors</h4>
-                    <a href="#" style="font-size: 12px; color: var(--primary); text-decoration: none;">All</a>
-                </div>
-
-                <div class="doctor-filters">
-                    @if (ViewBag.DoctorFilters != null)
-                    {
-                        foreach (var doc in ViewBag.DoctorFilters)
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                        <h4 style="font-size: 13px; font-weight: 600;">Doctors</h4>
+                        <button type="button" onclick="selectAllDoctors()" style="font-size: 12px; color: var(--primary); background:none; border:none; cursor:pointer;">All</button>
+                    </div>
+                    <div class="doctor-filters">
+                        @foreach (var doc in ViewBag.DoctorFilters)
                         {
                             <label>
-                                <input type="checkbox" class="doctor-checkbox" value="@doc.DoctorName" checked onchange="filterCalendar()">
+                                <input type="checkbox" class="doctor-checkbox" value="@doc.DoctorId" checked onchange="filterCalendar()" />
                                 <span class="doctor-dot" style="background: @doc.ColorHex;"></span>
                                 @doc.DoctorName
                             </label>
                         }
-                    }
+                    </div>
+
+                    <div class="calendar-stats">
+                        <div><h4>@weekly.Count(a => a.Status != "Cancelled")</h4><p>this week</p></div>
+                        <div style="text-align: right;"><h4>@weekly.Count(a => a.Status == "CheckedIn")</h4><p>waiting</p></div>
+                    </div>
                 </div>
 
-                <div class="calendar-stats">
-                    <div><h4>@(Model?.Count ?? 0)</h4><p>appointments today</p></div>
-                    <div style="text-align: right;"><h4>@(Model?.Count(a => a.Status == "CheckedIn") ?? 0)</h4><p>waiting</p></div>
-                </div>
-            </div>
-
-            <!-- Main Calendar Grid -->
-            <div class="calendar-main">
-                <div class="calendar-grid">
-                    <!-- Headers -->
-                    <div class="cal-header" style="border-left: none;"></div>
-
-                    @for (int i = 0; i < 7; i++)
-                    {
-                        var currentDay = startOfWeek.AddDays(i);
-                        var isToday = (currentDay.Date == selectedDate.Date);
-
-                        <div class="cal-header @(isToday ? "active" : "")">
-                            @currentDay.ToString("ddd").ToUpper() <br>
-                            <span>@currentDay.Day</span>
-                        </div>
-                    }
-
-                    <!-- DYNAMIC HOURS ROWS -->
-                    @for (int hour = startHour; hour <= endHour; hour++)
-                    {
-                        var timeString = $"{hour:D2}:00";
-                        <div class="cal-time">@timeString</div>
-
-                        @for (int i = 0; i < 7; i++)
+                <div class="calendar-main">
+                    <div class="calendar-grid">
+                        <div class="cal-header" style="border-left: none;"></div>
+                        @for (var i = 0; i < 7; i++)
                         {
-                            var currentDayDate = startOfWeek.AddDays(i);
+                            var day = startOfWeek.AddDays(i);
+                            <div class="cal-header @(day == selectedDate ? "active" : "")">
+                                @day.ToString("ddd").ToUpper() <br />
+                                <span>@day.Day</span>
+                            </div>
+                        }
 
-                            <div class="cal-slot"
-                                 onclick="openSlotModal('@currentDayDate.ToString("yyyy-MM-dd")', '@timeString')"
-                                 style="cursor: pointer;">
+                        @for (var hour = startHour; hour <= endHour; hour++)
+                        {
+                            var timeString = $"{hour:D2}:00";
+                            <div class="cal-time">@timeString</div>
 
-                                <!-- CALENDAR USES WeeklyAppointments -->
-                                @if (ViewBag.WeeklyAppointments != null)
-                                {
-                                    foreach (var appt in ((List<Clinic360.ViewModels.AppointmentViewModel>)ViewBag.WeeklyAppointments)
-                                    .Where(a => a.StartTime.Date == currentDayDate.Date && a.StartTime.Hour == hour)
-                                    .OrderBy(a => a.StartTime))
+                            @for (var i = 0; i < 7; i++)
+                            {
+                                var day = startOfWeek.AddDays(i);
+                                var slot = weekly.Where(a => a.StartTime.Date == day && a.StartTime.Hour == hour && a.Status != "Cancelled")
+                                .OrderBy(a => a.StartTime)
+                                .ToList();
+
+                                <div class="cal-slot" style="cursor: pointer;"
+                                     onclick="openSlotModal('@day.ToString("yyyy-MM-dd")', '@timeString')">
+                                    @for (var n = 0; n < slot.Count; n++)
                                     {
-                                        var topPosition = appt.StartTime.Minute * 2.5;
-                                        var eventHeight = 75;
+                                        var appt = slot[n];
+                                        var width = 100.0 / slot.Count;
+                                        var left = (n * width).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+                                        var size = width.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+                                        var top = (int)(appt.StartTime.Minute * 2.5);
 
-                                        <div class="event"
-                                             style="top: @(topPosition)px; height: @(eventHeight)px;
-                                                                    background-color: @(appt.ColorHex)20;
-                                                                    border-left: 3px solid @appt.ColorHex;
-                                                                    color: #0f172a;"
-                                             data-doctor="@appt.DoctorName"
-                                             onclick="event.stopPropagation(); openAppointmentModal()">
+                                        <a class="event" data-doctor="@appt.DoctorId"
+                                           href="@Url.Action("Index", new { date = day.ToString("yyyy-MM-dd"), view = "list" })"
+                                           onclick="event.stopPropagation()"
+                                           title="@appt.PatientName · @appt.DoctorName · @appt.Reason (@appt.Status)"
+                                           style="display:block; text-decoration:none; overflow:hidden; top:@(top)px; height:75px; left:@(left)%; width:@(size)%; right:auto; background-color:@(appt.ColorHex)20; border-left:3px solid @appt.ColorHex; color:#0f172a;">
                                             <strong>@appt.StartTime.ToString("HH:mm") - @appt.PatientName</strong>
                                             <span>@appt.Reason</span>
                                             <span>@appt.DoctorName</span>
-                                        </div>
+                                        </a>
                                     }
-                                }
-                            </div>
+                                </div>
+                            }
                         }
-                    }
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+    }
 </div>
 
-<!-- ============ APPOINTMENT MODAL ============ -->
+<!-- NEW APPOINTMENT -->
 <div class="modal-backdrop" id="appointment-modal" style="display: none;">
     <div class="modal">
         <div class="modal-header">
-            <h3 id="appointment-modal-title">New appointment</h3>
-            <button class="modal-close" onclick="closeAppointmentModal()">&times;</button>
+            <h3>New appointment</h3>
+            <button type="button" class="modal-close" onclick="closeModal('appointment-modal')">&times;</button>
         </div>
-
         <form method="post" asp-action="Create">
             <input type="hidden" name="returnDate" value="@selectedDate.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="view" value="@viewMode" />
             <div class="modal-body">
                 <div class="form-group-custom">
                     <label>Patient</label>
-                    <select name="patientId" required>
+                    <input type="search" id="patient-filter" placeholder="Type to filter patients..." />
+                    <select name="patientId" id="patient-select" required>
                         <option value="">Select patient...</option>
-                        @if (ViewBag.Patients != null)
+                        @foreach (var p in (IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Patients)
                         {
-                            foreach (var p in ViewBag.Patients)
-                            {
-                                <option value="@p.Value">@p.Text</option>
-                            }
+                            <option value="@p.Value" selected="@(p.Value == preselected?.ToString())">@p.Text</option>
                         }
                     </select>
                 </div>
-
                 <div class="form-group-custom">
                     <label>Doctor</label>
                     <select name="doctorId" required>
                         <option value="">Select doctor...</option>
-                        @if (ViewBag.Doctors != null)
+                        @foreach (var d in (IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Doctors)
                         {
-                            foreach (var d in ViewBag.Doctors)
-                            {
-                                <option value="@d.Value">@d.Text</option>
-                            }
+                            <option value="@d.Value">@d.Text</option>
                         }
                     </select>
                 </div>
-
                 <div class="form-row">
                     <div class="form-group-custom">
                         <label>Date</label>
-                        <input type="date" id="modal-date" name="date" required>
+                        <input type="date" id="modal-date" name="date" min="@DateTime.Today.ToString("yyyy-MM-dd")" required />
                     </div>
                     <div class="form-group-custom">
                         <label>Time</label>
-                        <input type="time" id="modal-time" name="time" required>
+                        <input type="time" id="modal-time" name="time" min="08:00" max="18:00" required />
                     </div>
                 </div>
-
                 <div class="form-group-custom">
                     <label>Reason</label>
-                    <input type="text" name="reason" placeholder="e.g. General consultation" required>
+                    <input type="text" name="reason" maxlength="250" placeholder="e.g. General consultation" required />
                 </div>
             </div>
-
             <div class="modal-footer">
-                <button type="button" class="btn-secondary" onclick="closeAppointmentModal()">Cancel</button>
+                <button type="button" class="btn-secondary" onclick="closeModal('appointment-modal')">Cancel</button>
                 <button type="submit" class="btn-primary">Save appointment</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- ============ ROW ACTION MENU ============ -->
+<!-- RESCHEDULE -->
+<div class="modal-backdrop" id="reschedule-modal" style="display: none;">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Reschedule appointment</h3>
+            <button type="button" class="modal-close" onclick="closeModal('reschedule-modal')">&times;</button>
+        </div>
+        <form method="post" asp-action="Reschedule">
+            <input type="hidden" name="id" id="reschedule-id" />
+            <input type="hidden" name="returnDate" value="@selectedDate.ToString("yyyy-MM-dd")" />
+            <input type="hidden" name="view" value="@viewMode" />
+            <div class="modal-body">
+                <div class="form-row">
+                    <div class="form-group-custom">
+                        <label>New date</label>
+                        <input type="date" id="reschedule-date" name="date" min="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                    </div>
+                    <div class="form-group-custom">
+                        <label>New time</label>
+                        <input type="time" id="reschedule-time" name="time" min="08:00" max="18:00" required />
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" onclick="closeModal('reschedule-modal')">Close</button>
+                <button type="submit" class="btn-primary">Move appointment</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ROW ACTION MENU -->
 <div class="row-menu" id="row-menu" style="display: none;">
     <form id="action-form" method="post" asp-action="UpdateStatus">
         <input type="hidden" name="returnDate" value="@selectedDate.ToString("yyyy-MM-dd")" />
-        <input type="hidden" name="id" id="action-id" value="" />
-        <input type="hidden" name="status" id="action-status" value="" />
-        <button type="button" onclick="submitAction('Confirmed')">Reschedule</button>
-        <button type="button" onclick="submitAction('CheckedIn')" id="row-menu-checkin">Check in</button>
-        <button type="button" onclick="submitAction('Cancelled')" class="danger">Cancel appointment</button>
+        <input type="hidden" name="view" value="@viewMode" />
+        <input type="hidden" name="id" id="action-id" />
+        <input type="hidden" name="status" id="action-status" />
+        <button type="button" id="menu-checkin" onclick="submitAction('CheckedIn')">Check in</button>
+        <button type="button" id="menu-undo" onclick="submitAction('Confirmed')">Undo check-in</button>
+        <button type="button" id="menu-reschedule" onclick="openReschedule()">Reschedule</button>
+        <button type="button" id="menu-noshow" onclick="submitAction('NoShow')">Mark as no show</button>
+        <button type="button" id="menu-cancel" class="danger" onclick="submitAction('Cancelled')">Cancel appointment</button>
     </form>
 </div>
 
 @section Scripts {
     <script>
-        function toggleView() {
-            var listView = document.getElementById('list-view');
-            var calendarView = document.getElementById('calendar-view');
-            var btn = document.getElementById('toggle-view-btn');
-            var dateNav = document.getElementById('date-nav-container');
+        var selectedDate = '@selectedDate.ToString("yyyy-MM-dd")';
+        var currentRow = null;
 
-            if (listView.style.display === 'none') {
-                listView.style.display = 'block';
-                calendarView.style.display = 'none';
-                dateNav.style.display = 'flex';
-                btn.innerHTML = 'Week &#9662;';
-            } else {
-                listView.style.display = 'none';
-                calendarView.style.display = 'block';
-                dateNav.style.display = 'none';
-                btn.innerHTML = 'List &#9662;';
-            }
-        }
+        function pad(n) { return String(n).padStart(2, '0'); }
+        // Local date: toISOString() would give the UTC date, which is wrong around midnight
+        function localDate(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 
-        function filterCalendar() {
-            var checkedDocs = Array.from(document.querySelectorAll('.doctor-checkbox:checked')).map(cb => cb.value);
-            var events = document.querySelectorAll('.event');
-
-            events.forEach(function(event) {
-                var docName = event.getAttribute('data-doctor');
-                if (checkedDocs.includes(docName)) {
-                    event.style.display = 'block';
-                } else {
-                    event.style.display = 'none';
-                }
-            });
-        }
+        function showModal(id) { document.getElementById(id).style.display = 'flex'; }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
 
         function openAppointmentModal() {
-            document.getElementById('appointment-modal-title').textContent = 'New appointment';
-
             var now = new Date();
-            now.setMinutes(0);
-            now.setHours(now.getHours() + 1);
+            var next = new Date(now);
+            next.setHours(now.getHours() + 1, 0, 0, 0);
 
-            document.getElementById('modal-date').value = now.toISOString().split('T')[0];
-            document.getElementById('modal-time').value = now.toTimeString().slice(0, 5);
+            // Keep the suggestion inside clinic hours
+            if (next.getHours() > 18) {
+                next.setDate(next.getDate() + 1);
+                next.setHours(8);
+            } else if (next.getHours() < 8) {
+                next.setHours(8);
+            }
 
-            document.getElementById('appointment-modal').style.display = 'flex';
+            var date = selectedDate > localDate(next) ? selectedDate : localDate(next);
+            openSlotModal(date, pad(next.getHours()) + ':00');
         }
 
-        function openSlotModal(dateStr, timeStr) {
-            document.getElementById('appointment-modal-title').textContent = 'New appointment';
-            document.getElementById('modal-date').value = dateStr;
-            document.getElementById('modal-time').value = timeStr;
-            document.getElementById('appointment-modal').style.display = 'flex';
+        function openSlotModal(date, time) {
+            document.getElementById('modal-date').value = date;
+            document.getElementById('modal-time').value = time;
+            showModal('appointment-modal');
         }
 
-        function closeAppointmentModal() {
-            document.getElementById('appointment-modal').style.display = 'none';
-        }
+        function openRowMenu(e, button) {
+            e.stopPropagation();
+            currentRow = button.dataset;
+            document.getElementById('action-id').value = currentRow.id;
 
-        function openRowMenu(el) {
-            var status = el.getAttribute('data-status');
-            var row = el.closest('tr');
-            var id = row.getAttribute('data-id');
-
-            document.getElementById('action-id').value = id;
-
-            var checkinBtn = document.getElementById('row-menu-checkin');
-            checkinBtn.style.display = (status === 'Confirmed' || status === 'Requested') ? 'block' : 'none';
+            ['checkin', 'undo', 'noshow', 'reschedule', 'cancel'].forEach(function (name) {
+                document.getElementById('menu-' + name).style.display = currentRow[name] === '1' ? 'block' : 'none';
+            });
 
             var menu = document.getElementById('row-menu');
-            var rect = el.getBoundingClientRect();
+            var rect = button.getBoundingClientRect();
             menu.style.display = 'block';
             menu.style.position = 'absolute';
             menu.style.top = (rect.bottom + window.scrollY + 4) + 'px';
-            menu.style.left = (rect.right - 180 + window.scrollX) + 'px';
+            menu.style.left = Math.max(8, rect.right - 180 + window.scrollX) + 'px';
         }
 
-        function submitAction(newStatus) {
-            document.getElementById('action-status').value = newStatus;
+        function submitAction(status) {
+            if (status === 'Cancelled' && !confirm('Cancel this appointment?')) return;
+            if (status === 'NoShow' && !confirm('Mark this patient as a no show?')) return;
+            document.getElementById('action-status').value = status;
             document.getElementById('action-form').submit();
         }
 
-        document.addEventListener('click', function (e) {
-            var menu = document.getElementById('row-menu');
-            if (menu && !menu.contains(e.target) && !e.target.classList.contains('action-menu')) {
-                menu.style.display = 'none';
-            }
+        function openReschedule() {
+            document.getElementById('reschedule-id').value = currentRow.id;
+            document.getElementById('reschedule-date').value = currentRow.date;
+            document.getElementById('reschedule-time').value = currentRow.time;
+            document.getElementById('row-menu').style.display = 'none';
+            showModal('reschedule-modal');
+        }
+
+        function filterList() {
+            var text = document.getElementById('list-search').value.toLowerCase();
+            var doctor = document.getElementById('list-doctor').value;
+            var status = document.getElementById('list-status').value;
+            var visible = 0;
+
+            document.querySelectorAll('.appt-row').forEach(function (row) {
+                var show = row.dataset.search.includes(text)
+                    && (!doctor || row.dataset.doctor === doctor)
+                    && (!status || row.dataset.status === status);
+                row.style.display = show ? '' : 'none';
+                if (show) visible++;
+            });
+            document.getElementById('no-rows').style.display = visible ? 'none' : 'table-row';
+        }
+
+        function filterCalendar() {
+            var ids = Array.from(document.querySelectorAll('.doctor-checkbox:checked')).map(function (c) { return c.value; });
+            document.querySelectorAll('.event').forEach(function (ev) {
+                ev.style.display = ids.includes(ev.dataset.doctor) ? 'block' : 'none';
+            });
+        }
+
+        function selectAllDoctors() {
+            document.querySelectorAll('.doctor-checkbox').forEach(function (c) { c.checked = true; });
+            filterCalendar();
+        }
+
+        ['list-search', 'list-doctor', 'list-status'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.addEventListener('input', filterList);
         });
 
-        document.addEventListener("DOMContentLoaded", function () {
-            filterCalendar();
+        document.getElementById('jump-date').addEventListener('change', function () {
+            if (this.value) window.location.href = '@Url.Action("Index")?view=@(viewMode)&date=' + this.value;
         });
+
+        document.getElementById('patient-filter').addEventListener('input', function () {
+            var text = this.value.toLowerCase();
+            Array.from(document.getElementById('patient-select').options).forEach(function (o) {
+                o.hidden = o.value !== '' && !o.text.toLowerCase().includes(text);
+            });
+        });
+
+        document.addEventListener('click', function (e) {
+            var menu = document.getElementById('row-menu');
+            if (!menu.contains(e.target)) menu.style.display = 'none';
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') return;
+            closeModal('appointment-modal');
+            closeModal('reschedule-modal');
+            document.getElementById('row-menu').style.display = 'none';
+        });
+
+        if (@(preselected.HasValue ? "true" : "false")) openAppointmentModal();
     </script>
 }

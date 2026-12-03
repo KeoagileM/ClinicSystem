@@ -3,7 +3,12 @@
     ViewData["Title"] = "Patient Consultations";
     Layout = "_DoctorLayout";
 
-    var selectedPatient = Model?.FirstOrDefault();
+    var selectedAppointmentId = ViewBag.SelectedAppointmentId as int?;
+    var selectedPatient = Model?.FirstOrDefault(p => p.AppointmentId == selectedAppointmentId) ?? Model?.FirstOrDefault();
+
+    // Never pass null to the partial: it would fall back to this page's model type and throw.
+    var history = (ViewBag.History as List<Clinic360.ViewModels.ConsultationHistoryViewModel>)
+                  ?? new List<Clinic360.ViewModels.ConsultationHistoryViewModel>();
 }
 
 <div id="clinical-records-page">
@@ -19,6 +24,15 @@
         </div>
     </div>
 
+    @if (TempData["Success"] is string successMsg)
+    {
+        <div role="status" style="background:#dcfce7; color:#166534; padding:12px 16px; border-radius:8px; margin-bottom:16px; font-size:14px;">✓ @successMsg</div>
+    }
+    @if (TempData["Error"] is string errorMsg)
+    {
+        <div role="alert" style="background:#fee2e2; color:#991b1b; padding:12px 16px; border-radius:8px; margin-bottom:16px; font-size:14px;">✕ @errorMsg</div>
+    }
+
     <div class="consultation-layout">
         <!-- LEFT COLUMN: Waiting Patients -->
         <div class="my-patients-card">
@@ -29,11 +43,18 @@
                 {
                     foreach (var p in Model)
                     {
-                        var isActive = (selectedPatient != null && selectedPatient.PatientId == p.PatientId);
-                        <!-- Added AppointmentId to the onclick function -->
+                        var isActive = selectedPatient != null && selectedPatient.AppointmentId == p.AppointmentId;
+                        @* data- attributes are HTML-encoded by Razor, so names/allergies with quotes or apostrophes can't break the page (or inject script) *@
                         <div class="patient-list-item @(isActive ? "active" : "")"
-                             style="cursor:pointer;"
-                             onclick="selectPatient(this, '@p.FullName', '@p.PatientNumber', '@p.DateOfBirth', '@p.PhoneNumber', '@p.Allergies', '@p.AvatarInitials', @p.PatientId, @p.AppointmentId)">
+                             style="cursor:pointer;" tabindex="0" role="button"
+                             data-name="@p.FullName"
+                             data-number="@p.PatientNumber"
+                             data-dob="@p.DateOfBirth"
+                             data-phone="@p.PhoneNumber"
+                             data-allergies="@p.Allergies"
+                             data-initials="@p.AvatarInitials"
+                             data-patient-id="@p.PatientId"
+                             data-appointment-id="@p.AppointmentId">
                             <span class="avatar-sm av-blue">@p.AvatarInitials</span>
                             <div class="info">
                                 <h4>@p.FullName</h4>
@@ -54,14 +75,12 @@
         <div class="active-consultation-card">
             @if (selectedPatient != null)
             {
-                <form method="post" asp-action="SaveConsultation">
-                    <!-- HIDDEN FIELD: This is what tells the controller which appointment to update -->
+                @* The form tag helper adds the anti-forgery token that [ValidateAntiForgeryToken] checks *@
+                <form method="post" asp-action="SaveConsultation" id="consultation-form">
                     <input type="hidden" name="appointmentId" id="hidden-appointment-id" value="@selectedPatient.AppointmentId" />
 
                     <div class="active-patient-header">
-                        <div class="avatar-lg" id="active-avatar" style="background: #e0f2fe; color: #0284c7; display:flex; justify-content:center; align-items:center; font-size:20px; font-weight:700; border-radius:12px; width:56px; height:56px;">
-                            @selectedPatient.AvatarInitials
-                        </div>
+                        <div class="avatar-lg" id="active-avatar" style="background: #e0f2fe; color: #0284c7; display:flex; justify-content:center; align-items:center; font-size:20px; font-weight:700; border-radius:12px; width:56px; height:56px;">@selectedPatient.AvatarInitials</div>
                         <div class="details">
                             <h2 id="active-name">@selectedPatient.FullName</h2>
                             <p id="active-info">@selectedPatient.PatientNumber</p>
@@ -85,25 +104,41 @@
                         </div>
 
                         <div class="form-group-custom">
-                            <label>Diagnosis</label>
-                            <input type="text" name="diagnosis" required placeholder="Enter diagnosis or clinical impression">
+                            <label for="diagnosis">Diagnosis</label>
+                            <input type="text" id="diagnosis" name="diagnosis" required maxlength="1000"
+                                   placeholder="Enter diagnosis or clinical impression">
                         </div>
 
                         <div class="form-group-custom">
                             <label>Prescription items</label>
-                            <input type="text" name="medication" placeholder="Medication name (e.g. Amoxicillin)" style="margin-bottom:8px;">
-                            <input type="text" name="dosage" placeholder="Dosage instructions (e.g. 500mg 3x daily for 7 days)" style="margin-bottom:8px;">
-                            <input type="number" name="quantity" value="1" min="1" placeholder="Quantity">
+                            <div id="rx-rows">
+                                <div class="rx-row" style="display:grid; grid-template-columns: 2fr 3fr 80px 36px; gap:8px; margin-bottom:8px;">
+                                    <input type="text" name="medication" maxlength="100" placeholder="Medication (e.g. Amoxicillin)">
+                                    <input type="text" name="dosage" maxlength="250" placeholder="Dosage (e.g. 500mg 3x daily for 7 days)">
+                                    <input type="number" name="quantity" value="1" min="1" max="999" aria-label="Quantity">
+                                    <button type="button" class="btn-secondary rx-remove" title="Remove" aria-label="Remove medication" style="padding:0;">×</button>
+                                </div>
+                            </div>
+                            <button type="button" class="btn-secondary" id="rx-add" style="margin-top:4px;">+ Add medication</button>
                         </div>
                     </div>
 
                     <div class="form-footer">
-                        <button type="submit" class="btn-complete">
+                        <button type="submit" class="btn-complete" id="complete-btn">
                             <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
                             Complete consultation
                         </button>
                     </div>
                 </form>
+
+                <template id="rx-template">
+                    <div class="rx-row" style="display:grid; grid-template-columns: 2fr 3fr 80px 36px; gap:8px; margin-bottom:8px;">
+                        <input type="text" name="medication" maxlength="100" placeholder="Medication">
+                        <input type="text" name="dosage" maxlength="250" placeholder="Dosage instructions">
+                        <input type="number" name="quantity" value="1" min="1" max="999" aria-label="Quantity">
+                        <button type="button" class="btn-secondary rx-remove" title="Remove" aria-label="Remove medication" style="padding:0;">×</button>
+                    </div>
+                </template>
             }
             else
             {
@@ -116,36 +151,86 @@
 
         <!-- RIGHT COLUMN: Previous Consultations -->
         <div class="previous-consultations" id="history-panel">
-            @await Html.PartialAsync("_PatientConsultationsPartial", ViewBag.History as List<Clinic360.ViewModels.ConsultationHistoryViewModel>)
+            @await Html.PartialAsync("_PatientConsultationsPartial", history)
         </div>
     </div>
 </div>
 
 @section Scripts {
     <script>
-        function selectPatient(el, name, pNumber, dob, phone, allergies, initials, patientId, appointmentId) {
-            // Update the UI elements
-            document.getElementById('active-name').innerText = name;
-            document.getElementById('active-info').innerText = pNumber;
-            document.getElementById('active-dob').innerText = dob;
-            document.getElementById('active-phone').innerText = phone;
-            document.getElementById('active-allergies').innerText = allergies;
-            document.getElementById('active-avatar').innerText = initials;
+        (function () {
+            const MAX_ROWS = 10;
+            const form = document.getElementById('consultation-form');
+            const rows = document.getElementById('rx-rows');
+            const panel = document.getElementById('history-panel');
+            let loadToken = 0;   // ignore out-of-order history responses when clicking quickly
 
-            // Update the hidden form field so it saves to the correct appointment
-            document.getElementById('hidden-appointment-id').value = appointmentId;
+            // ---------- Patient selection ----------
+            function selectPatient(el) {
+                const d = el.dataset;
+                if (!form) return;
 
-            document.querySelectorAll('.patient-list-item').forEach(item => item.classList.remove('active'));
-            el.classList.add('active');
+                // Clear the previous patient's typed input first, THEN set the appointment id
+                // (reset() would otherwise restore the original hidden value).
+                rows.querySelectorAll('.rx-row:not(:first-child)').forEach(r => r.remove());
+                form.reset();
 
-            // Fetch the new history dynamically
-            document.getElementById('history-panel').innerHTML = '<div style="padding:20px; text-align:center; color: var(--text-muted);">Loading history...</div>';
+                document.getElementById('active-name').textContent = d.name;
+                document.getElementById('active-info').textContent = d.number;
+                document.getElementById('active-dob').textContent = d.dob;
+                document.getElementById('active-phone').textContent = d.phone;
+                document.getElementById('active-allergies').textContent = d.allergies;
+                document.getElementById('active-avatar').textContent = d.initials;
+                document.getElementById('hidden-appointment-id').value = d.appointmentId;
 
-            fetch(`/ClinicalRecords/GetPatientHistory?patientId=${patientId}`)
-                .then(response => response.text())
-                .then(html => {
-                    document.getElementById('history-panel').innerHTML = html;
+                document.querySelectorAll('.patient-list-item').forEach(i => i.classList.remove('active'));
+                el.classList.add('active');
+
+                const token = ++loadToken;
+                panel.innerHTML = '<div style="padding:20px; text-align:center; color: var(--text-muted);">Loading history…</div>';
+
+                fetch('/ClinicalRecords/GetPatientHistory?patientId=' + encodeURIComponent(d.patientId))
+                    .then(r => r.ok ? r.text() : Promise.reject(r.status))
+                    .then(html => { if (token === loadToken) panel.innerHTML = html; })
+                    .catch(() => {
+                        if (token === loadToken)
+                            panel.innerHTML = '<p style="padding:20px; color: var(--text-muted);">Could not load history.</p>';
+                    });
+            }
+
+            document.querySelectorAll('.patient-list-item').forEach(el => {
+                el.addEventListener('click', () => selectPatient(el));
+                el.addEventListener('keydown', e => {
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectPatient(el); }
                 });
-        }
+            });
+
+            if (!form) return;
+
+            // ---------- Prescription rows ----------
+            document.getElementById('rx-add').addEventListener('click', () => {
+                if (rows.querySelectorAll('.rx-row').length >= MAX_ROWS) return;
+                rows.appendChild(document.getElementById('rx-template').content.cloneNode(true));
+                rows.lastElementChild.querySelector('input').focus();
+            });
+
+            rows.addEventListener('click', e => {
+                const btn = e.target.closest('.rx-remove');
+                if (!btn) return;
+                const row = btn.closest('.rx-row');
+                if (rows.querySelectorAll('.rx-row').length > 1) {
+                    row.remove();
+                } else {
+                    row.querySelectorAll('input').forEach(i => i.value = i.type === 'number' ? 1 : '');
+                }
+            });
+
+            // ---------- Prevent double submit ----------
+            form.addEventListener('submit', () => {
+                const btn = document.getElementById('complete-btn');
+                btn.disabled = true;
+                btn.lastChild.textContent = ' Saving…';
+            });
+        })();
     </script>
 }

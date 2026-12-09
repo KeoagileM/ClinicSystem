@@ -38,13 +38,14 @@ namespace Clinic360.Controllers
             }
 
             ViewBag.History = history;
+            ViewBag.MedInfo = _dbService.GetMedicationListInfo();
             ViewBag.SelectedAppointmentId = selected?.AppointmentId;
             return View(patients);
         }
 
         [HttpPost, ValidateAntiForgeryToken]
         public IActionResult SaveConsultation(int appointmentId, string? diagnosis,
-                                              string[]? medication, string[]? dosage, int[]? quantity)
+                                              string[]? medication, string[]? nappi, string[]? dosage, int[]? quantity)
         {
             diagnosis = diagnosis?.Trim();
             if (string.IsNullOrEmpty(diagnosis))
@@ -66,7 +67,8 @@ namespace Clinic360.Controllers
                 if (string.IsNullOrWhiteSpace(meds[i])) continue;
                 var dose = dosage != null && i < dosage.Length ? dosage[i] : null;
                 var qty = quantity != null && i < quantity.Length ? quantity[i] : 1;
-                lines.Add(new PrescriptionLine(meds[i].Trim(), dose, qty));
+                var code = nappi != null && i < nappi.Length ? nappi[i] : null;   // set only when picked from the suggestions
+                lines.Add(new PrescriptionLine(meds[i].Trim(), dose, qty, code));
             }
 
             // Ownership + status are enforced inside the transaction; the audit row is written there too.
@@ -76,6 +78,15 @@ namespace Clinic360.Controllers
             else TempData["Error"] = "Could not save. The appointment isn't checked in, was already completed, or isn't assigned to you.";
 
             return RedirectToAction(nameof(Index));
+        }
+
+        /// <summary>Autocomplete for the prescription form. Doctors only (class-level [Authorize]).</summary>
+        [HttpGet]
+        public IActionResult SearchMedications(string? q)
+        {
+            q = q?.Trim() ?? "";
+            if (q.Length < 2 || q.Length > 60) return Json(Array.Empty<MedicationSuggestion>());
+            return Json(_dbService.SearchMedications(q));
         }
 
         [HttpGet]

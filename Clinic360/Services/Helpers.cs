@@ -21,7 +21,7 @@ namespace Clinic360.Services
     }
 
     /// <summary>One medication line on a prescription.</summary>
-    public record PrescriptionLine(string Medication, string? Dosage, int Quantity);
+    public record PrescriptionLine(string Medication, string? Dosage, int Quantity, string? NappiCode = null);
 
     public static class NameHelper
     {

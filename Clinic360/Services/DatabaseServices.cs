@@ -10,7 +10,8 @@ using Microsoft.Extensions.Configuration;
 
 namespace Clinic360.Services
 {
-    public class DatabaseService
+    // "partial": the medication list code lives in DatabaseService.Medications.cs
+    public partial class DatabaseService
     {
         private readonly string _connectionString;
 
@@ -272,6 +273,10 @@ namespace Clinic360.Services
                 IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('AuditLogs') AND name = 'Details')
                     ALTER TABLE AuditLogs ADD Details NVARCHAR(500) NULL;
 
+                -- Which exact product was prescribed (from the SA medicine price list); NULL when typed manually
+                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('PrescriptionItems') AND name = 'NappiCode')
+                    ALTER TABLE PrescriptionItems ADD NappiCode NVARCHAR(15) NULL;
+
                 -- Fix schema typo: EndDate -> EndTime
                 IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('DoctorAvailabilities') AND name = 'EndDate')
                     EXEC sp_rename 'DoctorAvailabilities.EndDate', 'EndTime', 'COLUMN';
@@ -288,6 +293,9 @@ namespace Clinic360.Services
                 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Consultations_Patient')
                     CREATE INDEX IX_Consultations_Patient ON Consultations (PatientId, CompletedAt);
             ");
+
+            // Medication list table (defined in DatabaseService.Medications.cs)
+            CreateMedicationTable(connection);
         }
 
         // =====================================================================
@@ -364,14 +372,17 @@ namespace Clinic360.Services
 
                     foreach (var item in valid)
                     {
+                        // NappiCode is only stored when it exists in the medication list (a tampered or stale code becomes NULL)
                         using var cmd = new SqlCommand(@"
-                            INSERT INTO PrescriptionItems (PrescriptionId, MedicationName, DosageInstructions, Quantity)
-                            VALUES (@P, @M, @Dose, @Q)", connection, tx);
+                            INSERT INTO PrescriptionItems (PrescriptionId, MedicationName, DosageInstructions, Quantity, NappiCode)
+                            VALUES (@P, @M, @Dose, @Q, (SELECT TOP 1 NappiCode FROM Medications WHERE NappiCode = @N))", connection, tx);
                         cmd.Parameters.AddWithValue("@P", prescriptionId);
                         cmd.Parameters.AddWithValue("@M", item.Medication.Trim());
                         cmd.Parameters.AddWithValue("@Dose",
                             string.IsNullOrWhiteSpace(item.Dosage) ? DBNull.Value : item.Dosage.Trim());
                         cmd.Parameters.AddWithValue("@Q", Math.Max(1, item.Quantity));
+                        cmd.Parameters.AddWithValue("@N",
+                            string.IsNullOrWhiteSpace(item.NappiCode) ? DBNull.Value : item.NappiCode.Trim());
                         cmd.ExecuteNonQuery();
                     }
                 }
@@ -1021,6 +1032,114 @@ namespace Clinic360.Services
         /// Registers a patient with a random temporary password (no more hard-coded "patient123").
         /// Returns that password so reception can hand it to the patient.
         /// </summary>
+        /// 
+
+
+        /// <summary>
+        /// Creates a patient account using the password and personal details
+        /// supplied by the patient during app registration.
+        /// Returns false if the email is already registered.
+        /// </summary>
+        public bool RegisterPatientAccount(
+            string firstName,
+            string lastName,
+            string email,
+            string password,
+            string phone,
+            DateTime dob,
+            string allergies,
+            out string userId)
+        {
+            userId = string.Empty;
+
+            using var c = Open();
+            using var tx = c.BeginTransaction(IsolationLevel.Serializable);
+
+            try
+            {
+                // Check for an existing account while protecting against
+                // simultaneous registration attempts for the same email.
+                using (var check = new SqlCommand(@"
+            SELECT COUNT(*)
+            FROM AspNetUsers WITH (UPDLOCK, HOLDLOCK)
+            WHERE NormalizedEmail = @Email", c, tx))
+                {
+                    check.Parameters.AddWithValue(
+                        "@Email",
+                        email.Trim().ToUpperInvariant());
+
+                    if (Convert.ToInt32(check.ExecuteScalar()) > 0)
+                    {
+                        tx.Rollback();
+                        return false;
+                    }
+                }
+
+                // Create the user and securely hash the password.
+                userId = InsertUser(
+                    c,
+                    tx,
+                    email.Trim(),
+                    password,
+                    firstName.Trim(),
+                    lastName.Trim(),
+                    phone.Trim());
+
+                // Assign the Patient role.
+                string roleId = EnsureRole(c, tx, "Patient");
+                LinkRole(c, tx, userId, roleId);
+
+                // Generate the patient number and save the actual details.
+                using (var cmd = new SqlCommand(@"
+            INSERT INTO Patients
+                (UserId, PatientNumber, DateOfBirth, PhoneNumber, Allergies)
+            VALUES
+                (@UserId, @PatientNumber, @DOB, @Phone, @Allergies)", c, tx))
+                {
+                    cmd.Parameters.AddWithValue("@UserId", userId);
+                    cmd.Parameters.AddWithValue(
+                        "@PatientNumber",
+                        NewPatientNumber(c, tx));
+                    cmd.Parameters.AddWithValue("@DOB", dob.Date);
+                    cmd.Parameters.AddWithValue(
+                        "@Phone",
+                        string.IsNullOrWhiteSpace(phone) ? DBNull.Value : phone.Trim());
+                    cmd.Parameters.AddWithValue(
+                        "@Allergies",
+                        string.IsNullOrWhiteSpace(allergies)
+                            ? "None"
+                            : allergies.Trim());
+
+                    cmd.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+
+                TryLog(
+                    userId,
+                    "Account Created",
+                    "User",
+                    email,
+                    "Patient registered through the mobile application.");
+
+                return true;
+            }
+            catch
+            {
+                try
+                {
+                    tx.Rollback();
+                }
+                catch
+                {
+                    // Transaction may already have rolled back.
+                }
+
+                userId = string.Empty;
+                throw;
+            }
+        }
+
         public string RegisterPatient(string firstName, string lastName, string email, string phone, DateTime dob, string allergies)
         {
             var tempPassword = PasswordHelper.GenerateTemporaryPassword();
@@ -1241,8 +1360,9 @@ namespace Clinic360.Services
             using var cmd = new SqlCommand(@"
                 UPDATE Notifications SET ReadAt = SYSDATETIMEOFFSET()
                 WHERE NotificationId = @Id AND ReadAt IS NULL
-                  AND (ReceiverUserId = (SELECT Id FROM AspNetUsers WHERE Email = @Email)
-                       OR UserId = (SELECT Id FROM AspNetUsers WHERE Email = @Email))", c);
+                  AND EXISTS (SELECT 1 FROM AspNetUsers u
+                              WHERE u.Email = @Email
+                                AND (u.Id = Notifications.ReceiverUserId OR u.Id = Notifications.UserId))", c);
             cmd.Parameters.AddWithValue("@Id", notificationId);
             cmd.Parameters.AddWithValue("@Email", userEmail);
             return cmd.ExecuteNonQuery() > 0;
@@ -1262,9 +1382,10 @@ namespace Clinic360.Services
             using var c = Open();
             using var cmd = new SqlCommand(@"
                 UPDATE Notifications SET ReadAt = SYSDATETIMEOFFSET()
-                WHERE (ReceiverUserId = (SELECT Id FROM AspNetUsers WHERE Email = @Email)
-                       OR UserId = (SELECT Id FROM AspNetUsers WHERE Email = @Email))
-                  AND ReadAt IS NULL", c);
+                WHERE ReadAt IS NULL
+                  AND EXISTS (SELECT 1 FROM AspNetUsers u
+                              WHERE u.Email = @Email
+                                AND (u.Id = Notifications.ReceiverUserId OR u.Id = Notifications.UserId))", c);
             cmd.Parameters.AddWithValue("@Email", email);
             cmd.ExecuteNonQuery();
         }

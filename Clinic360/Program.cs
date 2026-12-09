@@ -8,6 +8,9 @@ builder.Services.AddControllersWithViews();
 // DatabaseService creates the DB and schema in its constructor (see below).
 builder.Services.AddSingleton<DatabaseService>();
 
+// Loads the SA medicine price list (Data/*.xlsx) into the Medications table in the background.
+builder.Services.AddHostedService<MedicationImportService>();
+
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {

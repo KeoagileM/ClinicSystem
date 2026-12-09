@@ -11,6 +11,10 @@
                   ?? new List<Clinic360.ViewModels.ConsultationHistoryViewModel>();
 }
 
+@{
+    var medInfo = ViewBag.MedInfo as Clinic360.Services.MedicationListInfo;
+}
+
 <div id="clinical-records-page">
     <div class="page-header">
         <div>
@@ -113,13 +117,22 @@
                             <label>Prescription items</label>
                             <div id="rx-rows">
                                 <div class="rx-row" style="display:grid; grid-template-columns: 2fr 3fr 80px 36px; gap:8px; margin-bottom:8px;">
-                                    <input type="text" name="medication" maxlength="100" placeholder="Medication (e.g. Amoxicillin)">
+                                    <input type="text" name="medication" maxlength="100" autocomplete="off" placeholder="Search or type a medication (e.g. Panado)">
+                                    <input type="hidden" name="nappi" value="">
                                     <input type="text" name="dosage" maxlength="250" placeholder="Dosage (e.g. 500mg 3x daily for 7 days)">
                                     <input type="number" name="quantity" value="1" min="1" max="999" aria-label="Quantity">
                                     <button type="button" class="btn-secondary rx-remove" title="Remove" aria-label="Remove medication" style="padding:0;">×</button>
                                 </div>
                             </div>
                             <button type="button" class="btn-secondary" id="rx-add" style="margin-top:4px;">+ Add medication</button>
+                            @if (medInfo != null && medInfo.ActiveCount > 0)
+                            {
+                                <p class="med-hint">Suggestions come from the South African Medicine Price Registry@(string.IsNullOrEmpty(medInfo.Effective) ? "" : $" (prices effective {medInfo.Effective})"). You can still type any medication manually.</p>
+                            }
+                            else
+                            {
+                                <p class="med-hint">Medication suggestions are not available yet. Type the medication manually.</p>
+                            }
                         </div>
                     </div>
 
@@ -133,7 +146,8 @@
 
                 <template id="rx-template">
                     <div class="rx-row" style="display:grid; grid-template-columns: 2fr 3fr 80px 36px; gap:8px; margin-bottom:8px;">
-                        <input type="text" name="medication" maxlength="100" placeholder="Medication">
+                        <input type="text" name="medication" maxlength="100" autocomplete="off" placeholder="Search or type a medication">
+                        <input type="hidden" name="nappi" value="">
                         <input type="text" name="dosage" maxlength="250" placeholder="Dosage instructions">
                         <input type="number" name="quantity" value="1" min="1" max="999" aria-label="Quantity">
                         <button type="button" class="btn-secondary rx-remove" title="Remove" aria-label="Remove medication" style="padding:0;">×</button>
@@ -174,6 +188,8 @@
                 // (reset() would otherwise restore the original hidden value).
                 rows.querySelectorAll('.rx-row:not(:first-child)').forEach(r => r.remove());
                 form.reset();
+                rows.querySelectorAll('.med-linked').forEach(i => i.classList.remove('med-linked'));
+                closeBox();
 
                 document.getElementById('active-name').textContent = d.name;
                 document.getElementById('active-info').textContent = d.number;
@@ -222,8 +238,141 @@
                     row.remove();
                 } else {
                     row.querySelectorAll('input').forEach(i => i.value = i.type === 'number' ? 1 : '');
+                    row.querySelector('.med-linked')?.classList.remove('med-linked');
                 }
             });
+
+            // ---------- Medication autocomplete ----------
+            // Dropdown lives on <body> with position:fixed so the card's overflow:hidden can't clip it.
+            const box = document.createElement('ul');
+            box.className = 'med-suggest';
+            box.setAttribute('role', 'listbox');
+            document.body.appendChild(box);
+
+            let activeInput = null, items = [], index = -1, timer = null, controller = null;
+
+            function closeBox() {
+                box.classList.remove('open');
+                box.innerHTML = '';
+                items = [];
+                index = -1;
+            }
+
+            function positionBox() {
+                if (!activeInput) return;
+                const r = activeInput.getBoundingClientRect();
+                const width = Math.min(Math.max(r.width, 380), window.innerWidth - r.left - 16);
+                box.style.left = r.left + 'px';
+                box.style.top = (r.bottom + 4) + 'px';
+                box.style.width = width + 'px';
+            }
+
+            function highlight(i) {
+                index = i;
+                box.querySelectorAll('li[data-index]').forEach(li => {
+                    const on = Number(li.dataset.index) === index;
+                    li.classList.toggle('active', on);
+                    if (on) li.scrollIntoView({ block: 'nearest' });
+                });
+            }
+
+            function render(list) {
+                box.innerHTML = '';
+                items = list;
+                if (!list.length) {
+                    const li = document.createElement('li');
+                    li.className = 'med-empty';
+                    li.textContent = 'No match in the list. You can type it manually.';
+                    box.appendChild(li);
+                } else {
+                    list.forEach((m, i) => {
+                        const li = document.createElement('li');
+                        li.dataset.index = i;
+                        li.setAttribute('role', 'option');
+
+                        const name = document.createElement('div');
+                        name.className = 'med-name';
+                        name.textContent = m.name;
+
+                        const ing = m.ingredients && m.ingredients.length > 110 ? m.ingredients.slice(0, 110) + '…' : m.ingredients;
+                        const meta = document.createElement('div');
+                        meta.className = 'med-meta';
+                        meta.textContent = [
+                            ing,
+                            m.form,
+                            m.packSize ? 'pack of ' + m.packSize : null,
+                            m.schedule,
+                            m.type,
+                            m.price != null ? 'R' + Number(m.price).toFixed(2) : null
+                        ].filter(Boolean).join(' · ');
+
+                        li.appendChild(name);
+                        li.appendChild(meta);
+                        box.appendChild(li);
+                    });
+                }
+                positionBox();
+                box.classList.add('open');
+                highlight(list.length ? 0 : -1);
+            }
+
+            function choose(i) {
+                const m = items[i];
+                if (!m || !activeInput) return;
+                const row = activeInput.closest('.rx-row');
+                activeInput.value = m.name.slice(0, 100);            // column allows 100 characters
+                row.querySelector('input[name="nappi"]').value = m.nappi;
+                activeInput.classList.add('med-linked');
+                closeBox();
+                row.querySelector('input[name="dosage"]').focus();    // next thing the doctor needs to type
+            }
+
+            function search(q) {
+                if (controller) controller.abort();
+                controller = new AbortController();
+                fetch('/ClinicalRecords/SearchMedications?q=' + encodeURIComponent(q),
+                      { signal: controller.signal, headers: { 'Accept': 'application/json' } })
+                    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+                    .then(list => { if (document.activeElement === activeInput) render(list); })
+                    .catch(e => { if (e && e.name !== 'AbortError') closeBox(); });
+            }
+
+            rows.addEventListener('input', e => {
+                if (!e.target.matches('input[name="medication"]')) return;
+                activeInput = e.target;
+
+                // Editing the text unlinks the previously chosen product, so a wrong NAPPI code is never saved.
+                const row = activeInput.closest('.rx-row');
+                row.querySelector('input[name="nappi"]').value = '';
+                activeInput.classList.remove('med-linked');
+
+                const q = activeInput.value.trim();
+                clearTimeout(timer);
+                if (q.length < 2) { closeBox(); return; }
+                timer = setTimeout(() => search(q), 200);
+            });
+
+            rows.addEventListener('keydown', e => {
+                if (!e.target.matches('input[name="medication"]') || !box.classList.contains('open')) return;
+                if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); highlight((index + 1) % items.length); }
+                else if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); highlight((index - 1 + items.length) % items.length); }
+                else if (e.key === 'Enter' && index >= 0) { e.preventDefault(); choose(index); }   // don't submit the form
+                else if (e.key === 'Escape' || e.key === 'Tab') { closeBox(); }
+            });
+
+            rows.addEventListener('focusout', e => {
+                if (e.target.matches('input[name="medication"]')) closeBox();
+            });
+
+            // mousedown (not click) + preventDefault keeps focus in the input so focusout doesn't close the list first
+            box.addEventListener('mousedown', e => {
+                e.preventDefault();
+                const li = e.target.closest('li[data-index]');
+                if (li) choose(Number(li.dataset.index));
+            });
+
+            window.addEventListener('resize', closeBox);
+            window.addEventListener('scroll', closeBox, true);
 
             // ---------- Prevent double submit ----------
             form.addEventListener('submit', () => {

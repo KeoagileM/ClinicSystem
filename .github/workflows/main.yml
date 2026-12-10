@@ -32,10 +32,13 @@ jobs:
 
     # Packages the app so you can download the compiled files from GitHub
     - name: Publish Web App
-      run: dotnet publish -c Release -o ./publish
+      run: dotnet publish Clinic360/Clinic360.csproj -c Release --no-build -o ./publish/web
+
+    - name: Publish API
+      run: dotnet publish Clinic360.API/Clinic360.API.csproj -c Release --no-build -o ./publish/api
 
     - name: Upload Build Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: Clinic360-Web
+        name: Clinic360
         path: ./publish/

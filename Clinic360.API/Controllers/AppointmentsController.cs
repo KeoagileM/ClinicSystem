@@ -1,4 +1,4 @@
-﻿using Clinic360.API.DTOs;
+using Clinic360.API.DTOs;
 using Clinic360.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +12,10 @@ namespace Clinic360.API.Controllers
     [Authorize(Roles = "Patient")]
     public class AppointmentsController : ControllerBase
     {
+        // Same opening hours the reception desk uses.
+        private static readonly TimeSpan OpeningTime = new(8, 0, 0);
+        private static readonly TimeSpan LastSlot = new(18, 0, 0);
+
         private readonly DatabaseService _db;
         private readonly IConfiguration _configuration;
 
@@ -23,13 +27,14 @@ namespace Clinic360.API.Controllers
             _configuration = configuration;
         }
 
+        private string ConnectionString =>
+            _configuration.GetConnectionString("DefaultConnection")!;
+
         private async Task<int?> GetPatientId()
         {
             string userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
-            string connectionString =
-                _configuration.GetConnectionString("DefaultConnection")!;
 
-            await using var connection = new SqlConnection(connectionString);
+            await using var connection = new SqlConnection(ConnectionString);
             await using var command = new SqlCommand(
                 "SELECT PatientId FROM Patients WHERE UserId = @UserId",
                 connection);
@@ -43,6 +48,23 @@ namespace Clinic360.API.Controllers
             return result == null || result == DBNull.Value
                 ? null
                 : Convert.ToInt32(result);
+        }
+
+        private async Task<bool> DoctorIsBookable(int doctorId)
+        {
+            await using var connection = new SqlConnection(ConnectionString);
+            await using var command = new SqlCommand(@"
+                SELECT COUNT(1)
+                FROM Doctors d
+                INNER JOIN AspNetUsers u ON d.UserId = u.Id
+                WHERE d.DoctorId = @DoctorId AND d.IsActive = 1 AND u.IsActive = 1",
+                connection);
+
+            command.Parameters.AddWithValue("@DoctorId", doctorId);
+
+            await connection.OpenAsync();
+
+            return Convert.ToInt32(await command.ExecuteScalarAsync()) > 0;
         }
 
         [HttpGet]
@@ -81,16 +103,32 @@ namespace Clinic360.API.Controllers
                     message = "Please select a future appointment time."
                 });
 
+            if (request.StartTime.TimeOfDay < OpeningTime || request.StartTime.TimeOfDay > LastSlot)
+                return BadRequest(new
+                {
+                    message = "Appointments must start between 08:00 and 18:00."
+                });
+
+            if (!await DoctorIsBookable(request.DoctorId))
+                return BadRequest(new
+                {
+                    message = "That doctor is not available for booking."
+                });
+
             int? patientId = await GetPatientId();
 
             if (patientId == null)
                 return NotFound(new { message = "Patient profile not found." });
 
+            string reason = string.IsNullOrWhiteSpace(request.Reason)
+                ? "General Consultation"
+                : request.Reason.Trim();
+
             int? appointmentId = _db.TryBookAppointment(
                 patientId.Value,
                 request.DoctorId,
                 request.StartTime,
-                request.Reason);
+                reason);
 
             if (appointmentId == null)
                 return Conflict(new

@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Clinic360.API.DTOs
 {
@@ -13,10 +13,12 @@ namespace Clinic360.API.DTOs
         [Required, EmailAddress, MaxLength(256)]
         public string Email { get; set; } = string.Empty;
 
-        [Required, MinLength(8)]
+        // The upper limit stops someone sending a gigantic "password" to slow the server down.
+        [Required, MinLength(8), MaxLength(128)]
         public string Password { get; set; } = string.Empty;
 
         [MaxLength(20)]
+        [RegularExpression(@"^$|^[0-9+() \-]{7,20}$", ErrorMessage = "Please enter a valid phone number.")]
         public string PhoneNumber { get; set; } = string.Empty;
 
         [Required]

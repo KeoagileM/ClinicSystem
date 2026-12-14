@@ -42,7 +42,7 @@ public partial class Clinic360DbContext : DbContext
     {
         modelBuilder.Entity<Appointment>(entity =>
         {
-            entity.HasKey(e => e.AppointmentId).HasName("PK__Appointm__8ECDFCC2638FB21A");
+            entity.HasKey(e => e.AppointmentId);
 
             entity.HasIndex(e => new { e.DoctorId, e.StartTime }, "IX_Appointments_Doctor_Start");
 
@@ -66,7 +66,7 @@ public partial class Clinic360DbContext : DbContext
 
         modelBuilder.Entity<AspNetRole>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__AspNetRo__3214EC07227C78EB");
+            entity.HasKey(e => e.Id);
 
             entity.Property(e => e.Name).HasMaxLength(256);
             entity.Property(e => e.NormalizedName).HasMaxLength(256);
@@ -74,7 +74,7 @@ public partial class Clinic360DbContext : DbContext
 
         modelBuilder.Entity<AspNetUser>(entity =>
         {
-            entity.HasKey(e => e.Id).HasName("PK__AspNetUs__3214EC07C75FB755");
+            entity.HasKey(e => e.Id);
 
             entity.Property(e => e.Email).HasMaxLength(256);
             entity.Property(e => e.FirstName).HasMaxLength(100);
@@ -95,20 +95,20 @@ public partial class Clinic360DbContext : DbContext
                         .HasConstraintName("FK__AspNetUse__UserI__2E1BDC42"),
                     j =>
                     {
-                        j.HasKey("UserId", "RoleId").HasName("PK__AspNetUs__AF2760AD0FEDEFF7");
+                        j.HasKey("UserId", "RoleId");
                         j.ToTable("AspNetUserRoles");
                     });
         });
 
         modelBuilder.Entity<AuditLog>(entity =>
         {
-            entity.HasKey(e => e.AuditLogId).HasName("PK__AuditLog__EB5F6CBDE3FFC122");
+            entity.HasKey(e => e.AuditLogId);
 
             entity.Property(e => e.Action).HasMaxLength(100);
             entity.Property(e => e.Details).HasMaxLength(500);
             entity.Property(e => e.EntityId).HasMaxLength(100);
             entity.Property(e => e.EntityType).HasMaxLength(100);
-            entity.Property(e => e.Timestamp).HasDefaultValueSql("(sysdatetimeoffset())");
+            entity.Property(e => e.Timestamp).HasDefaultValueSql("now()");
             entity.Property(e => e.UserId).HasMaxLength(450);
 
             entity.HasOne(d => d.User).WithMany(p => p.AuditLogs)
@@ -118,7 +118,7 @@ public partial class Clinic360DbContext : DbContext
 
         modelBuilder.Entity<Consultation>(entity =>
         {
-            entity.HasKey(e => e.ConsultationId).HasName("PK__Consulta__5D014A9858498F5A");
+            entity.HasKey(e => e.ConsultationId);
 
             entity.HasIndex(e => new { e.PatientId, e.CompletedAt }, "IX_Consultations_Patient");
 
@@ -144,7 +144,7 @@ public partial class Clinic360DbContext : DbContext
 
         modelBuilder.Entity<Doctor>(entity =>
         {
-            entity.HasKey(e => e.DoctorId).HasName("PK__Doctors__2DC00EBF1A6F794B");
+            entity.HasKey(e => e.DoctorId);
 
             entity.HasIndex(e => e.UserId, "UQ__Doctors__1788CC4D688C2DDC").IsUnique();
 
@@ -159,7 +159,7 @@ public partial class Clinic360DbContext : DbContext
 
         modelBuilder.Entity<DoctorAvailability>(entity =>
         {
-            entity.HasKey(e => e.AvailabilityId).HasName("PK__DoctorAv__DA3979B1C3992B39");
+            entity.HasKey(e => e.AvailabilityId);
 
             entity.HasOne(d => d.Doctor).WithMany(p => p.DoctorAvailabilities)
                 .HasForeignKey(d => d.DoctorId)
@@ -169,7 +169,7 @@ public partial class Clinic360DbContext : DbContext
 
         modelBuilder.Entity<Medication>(entity =>
         {
-            entity.HasKey(e => e.MedicationId).HasName("PK__Medicati__62EC1AFA7CF9B9CF");
+            entity.HasKey(e => e.MedicationId);
 
             entity.HasIndex(e => e.Name, "IX_Medications_Name");
 
@@ -193,11 +193,11 @@ public partial class Clinic360DbContext : DbContext
 
         modelBuilder.Entity<Notification>(entity =>
         {
-            entity.HasKey(e => e.NotificationId).HasName("PK__Notifica__20CF2E12CD9D2304");
+            entity.HasKey(e => e.NotificationId);
 
             entity.HasIndex(e => new { e.ReceiverUserId, e.ReadAt }, "IX_Notifications_Receiver");
 
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysdatetimeoffset())");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.Message).HasMaxLength(500);
             entity.Property(e => e.SenderUserId).HasMaxLength(450);
             entity.Property(e => e.Title).HasMaxLength(150);
@@ -213,12 +213,12 @@ public partial class Clinic360DbContext : DbContext
 
         modelBuilder.Entity<Patient>(entity =>
         {
-            entity.HasKey(e => e.PatientId).HasName("PK__Patients__970EC36656794D1F");
+            entity.HasKey(e => e.PatientId);
 
             entity.HasIndex(e => e.PatientNumber, "UQ__Patients__59299926B0D1BEF2").IsUnique();
 
             entity.Property(e => e.Allergies).HasMaxLength(500);
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysdatetimeoffset())");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()");
             entity.Property(e => e.PatientNumber).HasMaxLength(20);
             entity.Property(e => e.PhoneNumber).HasMaxLength(20);
             entity.Property(e => e.UserId).HasMaxLength(450);
@@ -231,9 +231,9 @@ public partial class Clinic360DbContext : DbContext
 
         modelBuilder.Entity<Prescription>(entity =>
         {
-            entity.HasKey(e => e.PrescriptionId).HasName("PK__Prescrip__401308327A949B2E");
+            entity.HasKey(e => e.PrescriptionId);
 
-            entity.Property(e => e.PrescribedAt).HasDefaultValueSql("(sysdatetimeoffset())");
+            entity.Property(e => e.PrescribedAt).HasDefaultValueSql("now()");
 
             entity.HasOne(d => d.Consultation).WithMany(p => p.Prescriptions)
                 .HasForeignKey(d => d.ConsultationId)
@@ -248,7 +248,7 @@ public partial class Clinic360DbContext : DbContext
 
         modelBuilder.Entity<PrescriptionItem>(entity =>
         {
-            entity.HasKey(e => e.PrescriptionItemId).HasName("PK__Prescrip__1AADD9FACD859418");
+            entity.HasKey(e => e.PrescriptionItemId);
 
             entity.Property(e => e.DosageInstructions).HasMaxLength(250);
             entity.Property(e => e.MedicationName).HasMaxLength(100);
@@ -262,7 +262,7 @@ public partial class Clinic360DbContext : DbContext
 
         modelBuilder.Entity<SystemSetting>(entity =>
         {
-            entity.HasKey(e => e.SettingKey).HasName("PK__SystemSe__01E719ACD5B10261");
+            entity.HasKey(e => e.SettingKey);
 
             entity.Property(e => e.SettingKey).HasMaxLength(100);
             entity.Property(e => e.SettingValue).HasMaxLength(500);

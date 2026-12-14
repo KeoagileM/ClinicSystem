@@ -1,7 +1,7 @@
 ﻿using Clinic360.API.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 using System.Security.Claims;
 
 namespace Clinic360.API.Controllers
@@ -35,10 +35,10 @@ namespace Clinic360.API.Controllers
                 WHERE u.Id = @UserId";
 
             await using var connection =
-                new SqlConnection(connectionString);
+                new NpgsqlConnection(connectionString);
 
             await using var command =
-                new SqlCommand(sql, connection);
+                new NpgsqlCommand(sql, connection);
 
             command.Parameters.AddWithValue("@UserId", userId);
 

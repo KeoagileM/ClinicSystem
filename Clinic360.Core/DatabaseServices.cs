@@ -5,12 +5,14 @@ using System.Linq;
 using System.Text;
 using Clinic360.ViewModels;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace Clinic360.Services
 {
-    // "partial": the medication list code lives in DatabaseService.Medications.cs
+    // "partial": other parts live in DatabaseServices.Medications.cs, DatabaseService.PatientAppointments.cs,
+    // DatabaseService.PatientDashboard.cs and DatabaseService.PatientRecords.cs
     public partial class DatabaseService
     {
         private readonly string _connectionString;
@@ -23,279 +25,105 @@ namespace Clinic360.Services
         };
 
         // =====================================================================
-        //  STARTUP: LocalDB instance + database + schema
+        //  CLINIC TIME ZONE
+        //  PostgreSQL stores every moment in UTC. The clinic works in South African time,
+        //  so we convert when we save (FromClinicTime) and when we read (ToClinic).
+        // =====================================================================
+        private const string ClinicZoneSql = "Africa/Johannesburg";   // used inside SQL text
+        private static readonly TimeZoneInfo ClinicZone = FindClinicZone();
+
+        private static TimeZoneInfo FindClinicZone()
+        {
+            foreach (var id in new[] { "Africa/Johannesburg", "South Africa Standard Time" })
+            {
+                try { return TimeZoneInfo.FindSystemTimeZoneById(id); }
+                catch (TimeZoneNotFoundException) { }
+                catch (InvalidTimeZoneException) { }
+            }
+            return TimeZoneInfo.Local;
+        }
+
+        /// <summary>Turns a clinic wall-clock time (e.g. 09:00 in Johannesburg) into the UTC moment to store.</summary>
+        public static DateTimeOffset FromClinicTime(DateTime wallClock)
+        {
+            var w = DateTime.SpecifyKind(wallClock, DateTimeKind.Unspecified);
+            return new DateTimeOffset(w, ClinicZone.GetUtcOffset(w)).ToUniversalTime();
+        }
+
+        private static DateTimeOffset ToClinic(DateTimeOffset value) => TimeZoneInfo.ConvertTime(value, ClinicZone);
+
+        private static DateTimeOffset ReadTs(NpgsqlDataReader r, string column)
+            => ToClinic(r.GetFieldValue<DateTimeOffset>(r.GetOrdinal(column)));
+
+        private static DateTimeOffset? ReadTsN(NpgsqlDataReader r, string column)
+        {
+            var i = r.GetOrdinal(column);
+            return r.IsDBNull(i) ? null : ToClinic(r.GetFieldValue<DateTimeOffset>(i));
+        }
+
+        // =====================================================================
+        //  PARAMETER HELPERS
+        // =====================================================================
+        private static NpgsqlParameter Ts(string name, DateTimeOffset value) =>
+            new(name, NpgsqlDbType.TimestampTz) { Value = value.ToUniversalTime() };
+
+        private static NpgsqlParameter Txt(string name, string? value) =>
+            new(name, NpgsqlDbType.Text) { Value = (object?)value ?? DBNull.Value };
+
+        private static NpgsqlParameter Int(string name, int? value) =>
+            new(name, NpgsqlDbType.Integer) { Value = value.HasValue ? value.Value : DBNull.Value };
+
+        private static object Db(object? value) => value ?? DBNull.Value;
+
+        private static void SafeRollback(NpgsqlTransaction tx)
+        {
+            try { tx.Rollback(); } catch { /* already rolled back */ }
+        }
+
+        // =====================================================================
+        //  STARTUP
+        //  The Supabase database and tables already exist (supabase_schema.sql),
+        //  so we only store the connection string and check we can reach it.
         // =====================================================================
         public DatabaseService(IConfiguration configuration)
         {
-            var builder = new SqlConnectionStringBuilder(configuration.GetConnectionString("DefaultConnection"));
-            bool isLocalDb = builder.DataSource.StartsWith("(localdb)", StringComparison.OrdinalIgnoreCase);
+            var raw = configuration.GetConnectionString("DefaultConnection");
+            if (string.IsNullOrWhiteSpace(raw))
+                throw new InvalidOperationException("ConnectionStrings:DefaultConnection is missing. Put your Supabase connection string in User Secrets.");
 
-            var masterBuilder = new SqlConnectionStringBuilder(builder.ConnectionString) { InitialCatalog = "master" };
-            if (isLocalDb) masterBuilder.TrustServerCertificate = true;
-            string masterConnectionString = masterBuilder.ConnectionString;
+            var builder = new NpgsqlConnectionStringBuilder(raw);
 
-            // 1. Ensure the LocalDB instance exists (development only)
-            if (isLocalDb)
-            {
-                string instanceName = builder.DataSource.Contains('\\')
-                    ? builder.DataSource.Substring(builder.DataSource.IndexOf('\\') + 1)
-                    : builder.DataSource;
+            // Supabase's pooler only has a handful of connections. Two apps share it, so stay small.
+            if (builder.MaxPoolSize == 100) builder.MaxPoolSize = 10;
 
-                try
-                {
-                    using var conn = new SqlConnection(masterConnectionString);
-                    conn.Open();
-                }
-                catch (SqlException)
-                {
-                    Console.WriteLine($"Creating LocalDB instance {instanceName}...");
-                    var processInfo = new System.Diagnostics.ProcessStartInfo
-                    {
-                        FileName = "sqllocaldb",
-                        Arguments = $"create \"{instanceName}\" -s",
-                        CreateNoWindow = true,
-                        UseShellExecute = false
-                    };
-                    using var process = System.Diagnostics.Process.Start(processInfo);
-                    process?.WaitForExit();
-                    System.Threading.Thread.Sleep(2000);
-                }
-            }
+            _connectionString = builder.ConnectionString;
 
-            // 2. Create the database (parameterised check, escaped identifier)
-            string targetDatabase = builder.InitialCatalog;
             try
             {
-                using var masterConn = new SqlConnection(masterConnectionString);
-                masterConn.Open();
-
-                using var check = new SqlCommand("SELECT DB_ID(@name)", masterConn);
-                check.Parameters.AddWithValue("@name", targetDatabase);
-                var exists = check.ExecuteScalar();
-
-                if (exists is null or DBNull)
-                {
-                    var safeName = targetDatabase.Replace("]", "]]");
-                    using var create = new SqlCommand($"CREATE DATABASE [{safeName}]", masterConn);
-                    create.ExecuteNonQuery();
-                }
+                using var test = Open();
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error creating database: {ex.Message}");
+                Console.WriteLine($"Could not connect to the database: {ex.Message}");
                 throw;
             }
-
-            // 3. Main connection string + schema
-            _connectionString = builder.ConnectionString;
-            CreateTables();
         }
 
-        private SqlConnection Open()
+        private NpgsqlConnection Open()
         {
-            var c = new SqlConnection(_connectionString);
+            var c = new NpgsqlConnection(_connectionString);
             c.Open();
             return c;
         }
 
-        private static object Db(object? value) => value ?? DBNull.Value;
-
         private static (DateTimeOffset From, DateTimeOffset To) Span(DateTime from, DateTime toExclusive) =>
-            (new DateTimeOffset(from.Date), new DateTimeOffset(toExclusive.Date));
+            (FromClinicTime(from.Date), FromClinicTime(toExclusive.Date));
 
         private static string GenerateDoctorColor(int doctorId)
         {
             int index = (doctorId - 1) % DoctorPalette.Length;
             if (index < 0) index = Math.Abs(index);
             return DoctorPalette[index];
-        }
-
-        // =====================================================================
-        //  SCHEMA
-        // =====================================================================
-        private void CreateTables()
-        {
-            using var connection = Open();
-
-            ExecuteNonQuery(connection, @"
-                IF NOT EXISTS (SELECT * FROM sysobjects WHERE name = 'AspNetUsers' AND xtype = 'U')
-                BEGIN
-                    CREATE TABLE AspNetUsers (
-                        Id NVARCHAR(450) PRIMARY KEY, Email NVARCHAR(256), NormalizedEmail NVARCHAR(256),
-                        UserName NVARCHAR(256), NormalizedUserName NVARCHAR(256), PasswordHash NVARCHAR(MAX),
-                        SecurityStamp NVARCHAR(MAX), ConcurrencyStamp NVARCHAR(MAX), PhoneNumber NVARCHAR(MAX),
-                        PhoneNumberConfirmed BIT NOT NULL DEFAULT 0, EmailConfirmed BIT NOT NULL DEFAULT 0,
-                        TwoFactorEnabled BIT NOT NULL DEFAULT 0, LockoutEnd DATETIMEOFFSET, LockoutEnabled BIT NOT NULL DEFAULT 0,
-                        AccessFailedCount INT NOT NULL DEFAULT 0, IsActive BIT NOT NULL DEFAULT 1
-                    );
-                END
-                IF NOT EXISTS (SELECT * FROM sysobjects WHERE name = 'AspNetRoles' AND xtype = 'U')
-                BEGIN
-                    CREATE TABLE AspNetRoles (
-                        Id NVARCHAR(450) PRIMARY KEY, Name NVARCHAR(256), NormalizedName NVARCHAR(256), ConcurrencyStamp NVARCHAR(MAX)
-                    );
-                END
-                IF NOT EXISTS (SELECT * FROM sysobjects WHERE name = 'AspNetUserRoles' AND xtype = 'U')
-                BEGIN
-                    CREATE TABLE AspNetUserRoles (
-                        UserId NVARCHAR(450) NOT NULL, RoleId NVARCHAR(450) NOT NULL,
-                        PRIMARY KEY (UserId, RoleId),
-                        FOREIGN KEY (UserId) REFERENCES AspNetUsers(Id) ON DELETE CASCADE,
-                        FOREIGN KEY (RoleId) REFERENCES AspNetRoles(Id) ON DELETE CASCADE
-                    );
-                END
-
-                IF NOT EXISTS (SELECT * FROM sysobjects WHERE name = 'Patients' AND xtype = 'U')
-                BEGIN
-                    CREATE TABLE Patients (
-                        PatientId INT PRIMARY KEY IDENTITY(1,1), UserId NVARCHAR(450) NOT NULL,
-                        PatientNumber NVARCHAR(20) UNIQUE NOT NULL, DateOfBirth DATE NOT NULL, PhoneNumber NVARCHAR(20),
-                        FOREIGN KEY (UserId) REFERENCES AspNetUsers(Id)
-                    );
-                END
-                IF NOT EXISTS (SELECT * FROM sysobjects WHERE name = 'Doctors' AND xtype = 'U')
-                BEGIN
-                    CREATE TABLE Doctors (
-                        DoctorId INT PRIMARY KEY IDENTITY(1,1), UserId NVARCHAR(450) UNIQUE NOT NULL,
-                        Specialization NVARCHAR(100), IsActive BIT NOT NULL DEFAULT 1,
-                        FOREIGN KEY (UserId) REFERENCES AspNetUsers(Id)
-                    );
-                END
-                IF NOT EXISTS (SELECT * FROM sysobjects WHERE name = 'DoctorAvailabilities' AND xtype = 'U')
-                BEGIN
-                    CREATE TABLE DoctorAvailabilities (
-                        AvailabilityId INT PRIMARY KEY IDENTITY(1,1), DoctorId INT NOT NULL,
-                        DayOfWeek INT NOT NULL, StartTime TIME NOT NULL, EndTime TIME NOT NULL,
-                        FOREIGN KEY (DoctorId) REFERENCES Doctors(DoctorId)
-                    );
-                END
-
-                IF NOT EXISTS (SELECT * FROM sysobjects WHERE name = 'Appointments' AND xtype = 'U')
-                BEGIN
-                    CREATE TABLE Appointments (
-                        AppointmentId INT PRIMARY KEY IDENTITY(1,1), PatientId INT NOT NULL, DoctorId INT NOT NULL,
-                        StartTime DATETIMEOFFSET NOT NULL, EndTime DATETIMEOFFSET NOT NULL,
-                        Status NVARCHAR(50) NOT NULL DEFAULT 'Requested',
-                        Reason NVARCHAR(250) NULL,
-                        FOREIGN KEY (PatientId) REFERENCES Patients(PatientId),
-                        FOREIGN KEY (DoctorId) REFERENCES Doctors(DoctorId)
-                    );
-                END
-
-                IF NOT EXISTS (SELECT * FROM sysobjects WHERE name = 'Consultations' AND xtype = 'U')
-                BEGIN
-                    CREATE TABLE Consultations (
-                        ConsultationId INT PRIMARY KEY IDENTITY(1,1), AppointmentId INT UNIQUE NOT NULL,
-                        PatientId INT NOT NULL, DoctorId INT NOT NULL, Diagnosis NVARCHAR(1000), CompletedAt DATETIMEOFFSET,
-                        FOREIGN KEY (AppointmentId) REFERENCES Appointments(AppointmentId),
-                        FOREIGN KEY (PatientId) REFERENCES Patients(PatientId),
-                        FOREIGN KEY (DoctorId) REFERENCES Doctors(DoctorId)
-                    );
-                END
-                IF NOT EXISTS (SELECT * FROM sysobjects WHERE name = 'Prescriptions' AND xtype = 'U')
-                BEGIN
-                    CREATE TABLE Prescriptions (
-                        PrescriptionId INT PRIMARY KEY IDENTITY(1,1), ConsultationId INT NOT NULL, DoctorId INT NOT NULL,
-                        PrescribedAt DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET(),
-                        FOREIGN KEY (ConsultationId) REFERENCES Consultations(ConsultationId),
-                        FOREIGN KEY (DoctorId) REFERENCES Doctors(DoctorId)
-                    );
-                END
-                IF NOT EXISTS (SELECT * FROM sysobjects WHERE name = 'PrescriptionItems' AND xtype = 'U')
-                BEGIN
-                    CREATE TABLE PrescriptionItems (
-                        PrescriptionItemId INT PRIMARY KEY IDENTITY(1,1), PrescriptionId INT NOT NULL,
-                        MedicationName NVARCHAR(100) NOT NULL, DosageInstructions NVARCHAR(250), Quantity INT NOT NULL,
-                        FOREIGN KEY (PrescriptionId) REFERENCES Prescriptions(PrescriptionId)
-                    );
-                END
-
-                IF NOT EXISTS (SELECT * FROM sysobjects WHERE name = 'AuditLogs' AND xtype = 'U')
-                BEGIN
-                    CREATE TABLE AuditLogs (
-                        AuditLogId INT PRIMARY KEY IDENTITY(1,1), UserId NVARCHAR(450) NULL,
-                        Action NVARCHAR(100) NOT NULL, EntityType NVARCHAR(100) NOT NULL, EntityId NVARCHAR(100) NOT NULL,
-                        Timestamp DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET(),
-                        FOREIGN KEY (UserId) REFERENCES AspNetUsers(Id)
-                    );
-                END
-                IF NOT EXISTS (SELECT * FROM sysobjects WHERE name = 'Notifications' AND xtype = 'U')
-                BEGIN
-                    CREATE TABLE Notifications (
-                        NotificationId INT PRIMARY KEY IDENTITY(1,1), UserId NVARCHAR(450) NOT NULL,
-                        Title NVARCHAR(150) NOT NULL, Message NVARCHAR(500) NOT NULL,
-                        CreatedAt DATETIMEOFFSET NOT NULL DEFAULT SYSDATETIMEOFFSET(),
-                        FOREIGN KEY (UserId) REFERENCES AspNetUsers(Id)
-                    );
-                END
-
-                IF NOT EXISTS (SELECT * FROM sysobjects WHERE name = 'SystemSettings' AND xtype = 'U')
-                BEGIN
-                    CREATE TABLE SystemSettings (
-                        SettingKey NVARCHAR(100) PRIMARY KEY,
-                        SettingValue NVARCHAR(500) NOT NULL
-                    );
-                END");
-
-            // Migrations for existing databases
-            ExecuteNonQuery(connection, @"
-                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Notifications') AND name = 'SenderUserId') ALTER TABLE Notifications ADD SenderUserId NVARCHAR(450) NULL;
-                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Notifications') AND name = 'ReceiverUserId') ALTER TABLE Notifications ADD ReceiverUserId NVARCHAR(450) NULL;
-                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Notifications') AND name = 'Type') ALTER TABLE Notifications ADD Type NVARCHAR(50) NOT NULL DEFAULT 'General';
-                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Notifications') AND name = 'ReadAt') ALTER TABLE Notifications ADD ReadAt DATETIMEOFFSET NULL;
-
-                IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Notifications') AND name = 'UserId' AND is_nullable = 0)
-                    ALTER TABLE Notifications ALTER COLUMN UserId NVARCHAR(450) NULL;
-
-                -- Audit rows written by the system have no user
-                IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('AuditLogs') AND name = 'UserId' AND is_nullable = 0)
-                    ALTER TABLE AuditLogs ALTER COLUMN UserId NVARCHAR(450) NULL;
-
-                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Patients') AND name = 'Allergies')
-                    ALTER TABLE Patients ADD Allergies NVARCHAR(500) NULL;
-
-                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('AspNetUsers') AND name = 'FirstName')
-                    ALTER TABLE AspNetUsers ADD FirstName NVARCHAR(100) NULL;
-                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('AspNetUsers') AND name = 'LastName')
-                    ALTER TABLE AspNetUsers ADD LastName NVARCHAR(100) NULL;
-                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('AspNetUsers') AND name = 'PhoneNumber')
-                    ALTER TABLE AspNetUsers ADD PhoneNumber NVARCHAR(20) NULL;
-
-                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Appointments') AND name = 'Reason')
-                    ALTER TABLE Appointments ADD Reason NVARCHAR(250) NULL;
-
-                -- Reception: waiting times and new-patient counts (old rows stay NULL)
-                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Appointments') AND name = 'CheckedInAt')
-                    ALTER TABLE Appointments ADD CheckedInAt DATETIMEOFFSET NULL;
-                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Patients') AND name = 'CreatedAt')
-                    ALTER TABLE Patients ADD CreatedAt DATETIMEOFFSET NULL CONSTRAINT DF_Patients_CreatedAt DEFAULT SYSDATETIMEOFFSET();
-
-                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('AuditLogs') AND name = 'Details')
-                    ALTER TABLE AuditLogs ADD Details NVARCHAR(500) NULL;
-
-                -- Which exact product was prescribed (from the SA medicine price list); NULL when typed manually
-                IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('PrescriptionItems') AND name = 'NappiCode')
-                    ALTER TABLE PrescriptionItems ADD NappiCode NVARCHAR(15) NULL;
-
-                -- Fix schema typo: EndDate -> EndTime
-                IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('DoctorAvailabilities') AND name = 'EndDate')
-                    EXEC sp_rename 'DoctorAvailabilities.EndDate', 'EndTime', 'COLUMN';
-            ");
-
-            // Indexes (separate batch: they reference columns added above)
-            ExecuteNonQuery(connection, @"
-                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Appointments_Doctor_Start')
-                    CREATE INDEX IX_Appointments_Doctor_Start ON Appointments (DoctorId, StartTime) INCLUDE (Status, PatientId);
-                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Appointments_Patient')
-                    CREATE INDEX IX_Appointments_Patient ON Appointments (PatientId, StartTime);
-                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Notifications_Receiver')
-                    CREATE INDEX IX_Notifications_Receiver ON Notifications (ReceiverUserId, ReadAt);
-                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Consultations_Patient')
-                    CREATE INDEX IX_Consultations_Patient ON Consultations (PatientId, CompletedAt);
-            ");
-
-            // Medication list table (defined in DatabaseService.Medications.cs)
-            CreateMedicationTable(connection);
         }
 
         // =====================================================================
@@ -317,13 +145,14 @@ namespace Clinic360.Services
                 int patientId, doctorId;
                 string userId;
 
-                using (var cmd = new SqlCommand(@"
+                using (var cmd = new NpgsqlCommand(@"
                     SELECT a.PatientId, a.DoctorId, u.Id
-                    FROM Appointments a WITH (UPDLOCK, ROWLOCK)
+                    FROM Appointments a
                     INNER JOIN Doctors d ON a.DoctorId = d.DoctorId
                     INNER JOIN AspNetUsers u ON d.UserId = u.Id
-                    WHERE a.AppointmentId = @Id AND u.Email = @Email
-                      AND a.Status IN ('CheckedIn', 'InProgress')", connection, tx))
+                    WHERE a.AppointmentId = @Id AND lower(u.Email) = lower(@Email)
+                      AND a.Status IN ('CheckedIn', 'InProgress')
+                    FOR UPDATE OF a", connection, tx))
                 {
                     cmd.Parameters.AddWithValue("@Id", appointmentId);
                     cmd.Parameters.AddWithValue("@Email", doctorEmail);
@@ -335,19 +164,19 @@ namespace Clinic360.Services
                 }
 
                 int consultationId;
-                using (var cmd = new SqlCommand(@"
+                using (var cmd = new NpgsqlCommand(@"
                     INSERT INTO Consultations (AppointmentId, PatientId, DoctorId, Diagnosis, CompletedAt)
-                    OUTPUT INSERTED.ConsultationId
-                    VALUES (@A, @P, @D, @Diag, SYSDATETIMEOFFSET())", connection, tx))
+                    VALUES (@A, @P, @D, @Diag, now())
+                    RETURNING ConsultationId", connection, tx))
                 {
                     cmd.Parameters.AddWithValue("@A", appointmentId);
                     cmd.Parameters.AddWithValue("@P", patientId);
                     cmd.Parameters.AddWithValue("@D", doctorId);
-                    cmd.Parameters.AddWithValue("@Diag", Db(diagnosis?.Trim()));
-                    consultationId = (int)cmd.ExecuteScalar()!;
+                    cmd.Parameters.Add(Txt("@Diag", diagnosis?.Trim()));
+                    consultationId = Convert.ToInt32(cmd.ExecuteScalar());
                 }
 
-                using (var cmd = new SqlCommand(
+                using (var cmd = new NpgsqlCommand(
                     "UPDATE Appointments SET Status = 'Completed' WHERE AppointmentId = @Id", connection, tx))
                 {
                     cmd.Parameters.AddWithValue("@Id", appointmentId);
@@ -360,48 +189,52 @@ namespace Clinic360.Services
                 if (valid.Count > 0)
                 {
                     int prescriptionId;
-                    using (var cmd = new SqlCommand(@"
+                    using (var cmd = new NpgsqlCommand(@"
                         INSERT INTO Prescriptions (ConsultationId, DoctorId)
-                        OUTPUT INSERTED.PrescriptionId
-                        VALUES (@C, @D)", connection, tx))
+                        VALUES (@C, @D)
+                        RETURNING PrescriptionId", connection, tx))
                     {
                         cmd.Parameters.AddWithValue("@C", consultationId);
                         cmd.Parameters.AddWithValue("@D", doctorId);
-                        prescriptionId = (int)cmd.ExecuteScalar()!;
+                        prescriptionId = Convert.ToInt32(cmd.ExecuteScalar());
                     }
 
                     foreach (var item in valid)
                     {
                         // NappiCode is only stored when it exists in the medication list (a tampered or stale code becomes NULL)
-                        using var cmd = new SqlCommand(@"
+                        using var cmd = new NpgsqlCommand(@"
                             INSERT INTO PrescriptionItems (PrescriptionId, MedicationName, DosageInstructions, Quantity, NappiCode)
-                            VALUES (@P, @M, @Dose, @Q, (SELECT TOP 1 NappiCode FROM Medications WHERE NappiCode = @N))", connection, tx);
+                            VALUES (@P, @M, @Dose, @Q, (SELECT NappiCode FROM Medications WHERE NappiCode = @N LIMIT 1))", connection, tx);
                         cmd.Parameters.AddWithValue("@P", prescriptionId);
                         cmd.Parameters.AddWithValue("@M", item.Medication.Trim());
-                        cmd.Parameters.AddWithValue("@Dose",
-                            string.IsNullOrWhiteSpace(item.Dosage) ? DBNull.Value : item.Dosage.Trim());
+                        cmd.Parameters.Add(Txt("@Dose", string.IsNullOrWhiteSpace(item.Dosage) ? null : item.Dosage.Trim()));
                         cmd.Parameters.AddWithValue("@Q", Math.Max(1, item.Quantity));
-                        cmd.Parameters.AddWithValue("@N",
-                            string.IsNullOrWhiteSpace(item.NappiCode) ? DBNull.Value : item.NappiCode.Trim());
+                        cmd.Parameters.Add(Txt("@N", string.IsNullOrWhiteSpace(item.NappiCode) ? null : item.NappiCode.Trim()));
                         cmd.ExecuteNonQuery();
                     }
                 }
 
-                using (var cmd = new SqlCommand(@"
+                using (var cmd = new NpgsqlCommand(@"
                     INSERT INTO AuditLogs (UserId, Action, EntityType, EntityId, Details)
                     SELECT @U, 'Patient Done', 'Appointment', @E,
                            CONCAT(pu.FirstName, ' ', pu.LastName, ' (', p.PatientNumber, ') consultation completed')
                     FROM Patients p INNER JOIN AspNetUsers pu ON p.UserId = pu.Id
-                    WHERE p.PatientId = @P;
-
-                    IF @Items > 0
-                        INSERT INTO AuditLogs (UserId, Action, EntityType, EntityId, Details)
-                        VALUES (@U, 'Prescription Issued', 'Appointment', @E, CONCAT(@Items, ' medication item(s)'));", connection, tx))
+                    WHERE p.PatientId = @P", connection, tx))
                 {
-                    cmd.Parameters.AddWithValue("@U", userId);
-                    cmd.Parameters.AddWithValue("@E", appointmentId.ToString());
+                    cmd.Parameters.Add(Txt("@U", userId));
+                    cmd.Parameters.Add(Txt("@E", appointmentId.ToString()));
                     cmd.Parameters.AddWithValue("@P", patientId);
-                    cmd.Parameters.AddWithValue("@Items", valid.Count);
+                    cmd.ExecuteNonQuery();
+                }
+
+                if (valid.Count > 0)
+                {
+                    using var cmd = new NpgsqlCommand(@"
+                        INSERT INTO AuditLogs (UserId, Action, EntityType, EntityId, Details)
+                        VALUES (@U, 'Prescription Issued', 'Appointment', @E, @Details)", connection, tx);
+                    cmd.Parameters.Add(Txt("@U", userId));
+                    cmd.Parameters.Add(Txt("@E", appointmentId.ToString()));
+                    cmd.Parameters.Add(Txt("@Details", $"{valid.Count} medication item(s)"));
                     cmd.ExecuteNonQuery();
                 }
 
@@ -410,7 +243,7 @@ namespace Clinic360.Services
             }
             catch
             {
-                try { tx.Rollback(); } catch { /* already rolled back */ }
+                SafeRollback(tx);
                 throw;
             }
         }
@@ -419,12 +252,12 @@ namespace Clinic360.Services
         public bool DoctorHasTreatedPatient(string doctorEmail, int patientId)
         {
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT CASE WHEN EXISTS (
                     SELECT 1 FROM Appointments a
                     INNER JOIN Doctors d ON a.DoctorId = d.DoctorId
                     INNER JOIN AspNetUsers u ON d.UserId = u.Id
-                    WHERE u.Email = @E AND a.PatientId = @P) THEN 1 ELSE 0 END", c);
+                    WHERE lower(u.Email) = lower(@E) AND a.PatientId = @P) THEN 1 ELSE 0 END", c);
             cmd.Parameters.AddWithValue("@E", doctorEmail);
             cmd.Parameters.AddWithValue("@P", patientId);
             return Convert.ToInt32(cmd.ExecuteScalar()) == 1;
@@ -434,14 +267,14 @@ namespace Clinic360.Services
         public void LogAudit(string? userId, string action, string entityType, string entityId, string? details = null)
         {
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 INSERT INTO AuditLogs (UserId, Action, EntityType, EntityId, Details, Timestamp)
-                VALUES ((SELECT Id FROM AspNetUsers WHERE Id = @UserId), @Action, @EntityType, @EntityId, @Details, SYSDATETIMEOFFSET())", c);
-            cmd.Parameters.AddWithValue("@UserId", Db(userId));
-            cmd.Parameters.AddWithValue("@Action", Cut(action, 100));
-            cmd.Parameters.AddWithValue("@EntityType", Cut(entityType, 100));
-            cmd.Parameters.AddWithValue("@EntityId", Cut(entityId, 100));
-            cmd.Parameters.AddWithValue("@Details", details == null ? DBNull.Value : Cut(details, 500));
+                VALUES ((SELECT Id FROM AspNetUsers WHERE Id = @UserId), @Action, @EntityType, @EntityId, @Details, now())", c);
+            cmd.Parameters.Add(Txt("@UserId", userId));
+            cmd.Parameters.Add(Txt("@Action", Cut(action, 100)));
+            cmd.Parameters.Add(Txt("@EntityType", Cut(entityType, 100)));
+            cmd.Parameters.Add(Txt("@EntityId", Cut(entityId, 100)));
+            cmd.Parameters.Add(Txt("@Details", details == null ? null : Cut(details, 500)));
             cmd.ExecuteNonQuery();
         }
 
@@ -452,7 +285,7 @@ namespace Clinic360.Services
         private void TryLog(string? userId, string action, string entityType, string entityId, string? details = null)
         {
             try { LogAudit(userId, action, entityType, entityId, details); }
-            catch (SqlException ex) { Console.WriteLine($"Audit log failed: {ex.Message}"); }
+            catch (NpgsqlException ex) { Console.WriteLine($"Audit log failed: {ex.Message}"); }
         }
 
         private static string Cut(string value, int max) => value.Length <= max ? value : value.Substring(0, max);
@@ -460,7 +293,7 @@ namespace Clinic360.Services
         public string DescribeAppointment(int appointmentId)
         {
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT a.StartTime, pu.FirstName AS PFirst, pu.LastName AS PLast, pu.Email AS PEmail,
                        du.FirstName AS DFirst, du.LastName AS DLast, du.Email AS DEmail
                 FROM Appointments a
@@ -475,7 +308,7 @@ namespace Clinic360.Services
 
             var patient = NameHelper.Display(r["PFirst"] as string, r["PLast"] as string, r["PEmail"] as string, "Patient");
             var doctor = NameHelper.Doctor(r["DFirst"] as string, r["DLast"] as string, r["DEmail"] as string);
-            return $"{patient} with {doctor} on {(DateTimeOffset)r["StartTime"]:dd MMM yyyy HH:mm}";
+            return $"{patient} with {doctor} on {ReadTs(r, "StartTime"):dd MMM yyyy HH:mm}";
         }
 
         public List<ConsultationHistoryViewModel> GetConsultationHistory(int patientId)
@@ -484,17 +317,17 @@ namespace Clinic360.Services
             var byId = new Dictionary<int, ConsultationHistoryViewModel>();
 
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT c.ConsultationId, c.CompletedAt, c.Diagnosis,
-                       pi.PrescriptionItemId, pi.MedicationName, pi.DosageInstructions, pi.Quantity,
+                       pit.PrescriptionItemId, pit.MedicationName, pit.DosageInstructions, pit.Quantity,
                        u.FirstName, u.LastName, u.Email AS DoctorEmail
                 FROM Consultations c
                 INNER JOIN Doctors d ON c.DoctorId = d.DoctorId
                 INNER JOIN AspNetUsers u ON d.UserId = u.Id
                 LEFT JOIN Prescriptions p ON c.ConsultationId = p.ConsultationId
-                LEFT JOIN PrescriptionItems pi ON p.PrescriptionId = pi.PrescriptionId
+                LEFT JOIN PrescriptionItems pit ON p.PrescriptionId = pit.PrescriptionId
                 WHERE c.PatientId = @PatientId
-                ORDER BY c.CompletedAt DESC, c.ConsultationId DESC, pi.PrescriptionItemId", c);
+                ORDER BY c.CompletedAt DESC NULLS LAST, c.ConsultationId DESC, pit.PrescriptionItemId", c);
             cmd.Parameters.AddWithValue("@PatientId", patientId);
 
             using var r = cmd.ExecuteReader();
@@ -506,7 +339,7 @@ namespace Clinic360.Services
                     record = new ConsultationHistoryViewModel
                     {
                         ConsultationId = cId,
-                        Date = r["CompletedAt"] is DateTimeOffset dt ? dt : DateTimeOffset.MinValue,
+                        Date = ReadTsN(r, "CompletedAt") ?? DateTimeOffset.MinValue,
                         Diagnosis = r["Diagnosis"] as string ?? "No diagnosis recorded",
                         DoctorName = NameHelper.Doctor(r["FirstName"] as string, r["LastName"] as string, r["DoctorEmail"] as string)
                     };
@@ -529,18 +362,19 @@ namespace Clinic360.Services
 
         // =====================================================================
         //  AUTH
+        //  Email matching ignores upper/lower case (SQL Server did this by default, PostgreSQL does not).
         // =====================================================================
         public string? Login(string email, string password)
         {
             string? userId = null, storedHash = null, role = null;
 
             using var connection = Open();
-            using (var cmd = new SqlCommand(@"
+            using (var cmd = new NpgsqlCommand(@"
                 SELECT u.Id, u.PasswordHash, r.Name AS Role
                 FROM AspNetUsers u
                 LEFT JOIN AspNetUserRoles ur ON u.Id = ur.UserId
                 LEFT JOIN AspNetRoles r ON ur.RoleId = r.Id
-                WHERE u.Email = @Email AND u.IsActive = 1", connection))
+                WHERE lower(u.Email) = lower(@Email) AND u.IsActive = TRUE", connection))
             {
                 cmd.Parameters.AddWithValue("@Email", email);
                 using var reader = cmd.ExecuteReader();
@@ -560,7 +394,7 @@ namespace Clinic360.Services
 
             if (needsUpgrade)
             {
-                using var up = new SqlCommand("UPDATE AspNetUsers SET PasswordHash = @H WHERE Id = @Id", connection);
+                using var up = new NpgsqlCommand("UPDATE AspNetUsers SET PasswordHash = @H WHERE Id = @Id", connection);
                 up.Parameters.AddWithValue("@H", PasswordHelper.Hash(password));
                 up.Parameters.AddWithValue("@Id", userId);
                 up.ExecuteNonQuery();
@@ -572,8 +406,8 @@ namespace Clinic360.Services
 
         public string GetUserIdByEmail(string email)
         {
-            var id = ExecuteScalar("SELECT Id FROM AspNetUsers WHERE Email = @E",
-                new SqlParameter("@E", email));
+            var id = ExecuteScalar("SELECT Id FROM AspNetUsers WHERE lower(Email) = lower(@E) LIMIT 1",
+                new NpgsqlParameter("@E", email));
             return id?.ToString() ?? string.Empty;
         }
 
@@ -582,7 +416,7 @@ namespace Clinic360.Services
             if (string.IsNullOrEmpty(email)) return "User";
 
             using var c = Open();
-            using var cmd = new SqlCommand("SELECT FirstName, LastName FROM AspNetUsers WHERE Email = @E", c);
+            using var cmd = new NpgsqlCommand("SELECT FirstName, LastName FROM AspNetUsers WHERE lower(Email) = lower(@E) LIMIT 1", c);
             cmd.Parameters.AddWithValue("@E", email);
             using var r = cmd.ExecuteReader();
             return r.Read()
@@ -597,8 +431,8 @@ namespace Clinic360.Services
             var (from, to) = Span(today, today.AddDays(1));
 
             using var c = Open();
-            using var cmd = new SqlCommand(@"
-                SELECT TOP 1 u.FirstName, u.LastName, u.Email,
+            using var cmd = new NpgsqlCommand(@"
+                SELECT u.FirstName, u.LastName, u.Email,
                     (SELECT COUNT(*) FROM Appointments a INNER JOIN Doctors d ON a.DoctorId = d.DoctorId
                       WHERE d.UserId = u.Id AND a.StartTime >= @From AND a.StartTime < @To
                         AND a.Status NOT IN ('Cancelled', 'NoShow')) AS Total,
@@ -608,9 +442,10 @@ namespace Clinic360.Services
                     (SELECT COUNT(*) FROM Notifications n
                       WHERE n.ReadAt IS NULL AND (n.ReceiverUserId = u.Id OR n.UserId = u.Id)) AS Unread
                 FROM AspNetUsers u
-                WHERE u.Email = @Email", c);
-            cmd.Parameters.AddWithValue("@From", from);
-            cmd.Parameters.AddWithValue("@To", to);
+                WHERE lower(u.Email) = lower(@Email)
+                LIMIT 1", c);
+            cmd.Parameters.Add(Ts("@From", from));
+            cmd.Parameters.Add(Ts("@To", to));
             cmd.Parameters.AddWithValue("@Email", email);
 
             using var r = cmd.ExecuteReader();
@@ -644,13 +479,13 @@ namespace Clinic360.Services
 
             if (from.HasValue) sql.Append(" AND a.StartTime >= @From");
             if (toExclusive.HasValue) sql.Append(" AND a.StartTime < @To");
-            if (doctorEmail != null) sql.Append(" AND du.Email = @DocEmail");
+            if (doctorEmail != null) sql.Append(" AND lower(du.Email) = lower(@DocEmail)");
             sql.Append(" ORDER BY a.StartTime");
 
             using var c = Open();
-            using var cmd = new SqlCommand(sql.ToString(), c);
-            if (from.HasValue) cmd.Parameters.AddWithValue("@From", new DateTimeOffset(from.Value.Date));
-            if (toExclusive.HasValue) cmd.Parameters.AddWithValue("@To", new DateTimeOffset(toExclusive.Value.Date));
+            using var cmd = new NpgsqlCommand(sql.ToString(), c);
+            if (from.HasValue) cmd.Parameters.Add(Ts("@From", FromClinicTime(from.Value.Date)));
+            if (toExclusive.HasValue) cmd.Parameters.Add(Ts("@To", FromClinicTime(toExclusive.Value.Date)));
             if (doctorEmail != null) cmd.Parameters.AddWithValue("@DocEmail", doctorEmail);
 
             using var r = cmd.ExecuteReader();
@@ -666,11 +501,11 @@ namespace Clinic360.Services
                     AppointmentId = Convert.ToInt32(r["AppointmentId"]),
                     PatientId = Convert.ToInt32(r["PatientId"]),
                     DoctorId = doctorId,
-                    CheckedInAt = r["CheckedInAt"] as DateTimeOffset?,
+                    CheckedInAt = ReadTsN(r, "CheckedInAt"),
                     PatientName = patientName,
                     PatientNumber = r["PatientNumber"] as string ?? "N/A",
                     DoctorName = NameHelper.Doctor(r["DFirst"] as string, r["DLast"] as string, r["DEmail"] as string),
-                    StartTime = (DateTimeOffset)r["StartTime"],
+                    StartTime = ReadTs(r, "StartTime"),
                     Status = r["Status"].ToString()!,
                     Reason = string.IsNullOrWhiteSpace(r["Reason"] as string) ? "General Consultation" : (string)r["Reason"],
                     AvatarInitials = NameHelper.Initials(patientName),
@@ -702,7 +537,7 @@ namespace Clinic360.Services
         {
             var list = new List<AppointmentViewModel>();
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT a.AppointmentId, a.StartTime, a.Status, a.Reason, d.DoctorId,
                        du.FirstName, du.LastName, du.Email AS DoctorEmail
                 FROM Appointments a
@@ -719,7 +554,7 @@ namespace Clinic360.Services
                 list.Add(new AppointmentViewModel
                 {
                     AppointmentId = Convert.ToInt32(r["AppointmentId"]),
-                    StartTime = (DateTimeOffset)r["StartTime"],
+                    StartTime = ReadTs(r, "StartTime"),
                     Status = r["Status"].ToString()!,
                     Reason = string.IsNullOrWhiteSpace(r["Reason"] as string) ? "General Consultation" : (string)r["Reason"],
                     DoctorName = NameHelper.Doctor(r["FirstName"] as string, r["LastName"] as string, r["DoctorEmail"] as string),
@@ -735,7 +570,7 @@ namespace Clinic360.Services
             var (from, to) = Span(DateTime.Today, DateTime.Today.AddDays(1));
 
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT p.PatientId, a.AppointmentId, p.PatientNumber, p.PhoneNumber, p.DateOfBirth, p.Allergies,
                        u.FirstName, u.LastName, u.Email
                 FROM Appointments a
@@ -743,13 +578,13 @@ namespace Clinic360.Services
                 INNER JOIN AspNetUsers u ON p.UserId = u.Id
                 INNER JOIN Doctors d ON a.DoctorId = d.DoctorId
                 INNER JOIN AspNetUsers du ON d.UserId = du.Id
-                WHERE du.Email = @Email
+                WHERE lower(du.Email) = lower(@Email)
                   AND a.StartTime >= @From AND a.StartTime < @To
                   AND a.Status = 'CheckedIn'
                 ORDER BY a.StartTime", c);
             cmd.Parameters.AddWithValue("@Email", doctorEmail);
-            cmd.Parameters.AddWithValue("@From", from);
-            cmd.Parameters.AddWithValue("@To", to);
+            cmd.Parameters.Add(Ts("@From", from));
+            cmd.Parameters.Add(Ts("@To", to));
 
             using var r = cmd.ExecuteReader();
             while (r.Read())
@@ -773,28 +608,29 @@ namespace Clinic360.Services
         public void CreateAppointment(int patientId, int doctorId, DateTime startTime, string reason)
         {
             using var c = Open();
-            var endTime = startTime.AddMinutes(30);
+            var start = FromClinicTime(startTime);
+            var end = start.AddMinutes(30);
 
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 INSERT INTO Appointments (PatientId, DoctorId, StartTime, EndTime, Status, Reason)
                 VALUES (@PId, @DId, @Start, @End, 'Confirmed', @Reason)", c);
             cmd.Parameters.AddWithValue("@PId", patientId);
             cmd.Parameters.AddWithValue("@DId", doctorId);
-            cmd.Parameters.AddWithValue("@Start", new DateTimeOffset(startTime));
-            cmd.Parameters.AddWithValue("@End", new DateTimeOffset(endTime));
-            cmd.Parameters.AddWithValue("@Reason", string.IsNullOrWhiteSpace(reason) ? DBNull.Value : reason.Trim());
+            cmd.Parameters.Add(Ts("@Start", start));
+            cmd.Parameters.Add(Ts("@End", end));
+            cmd.Parameters.Add(Txt("@Reason", string.IsNullOrWhiteSpace(reason) ? null : reason.Trim()));
             cmd.ExecuteNonQuery();
         }
 
         public void UpdateAppointmentStatus(int appointmentId, string newStatus)
         {
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 UPDATE Appointments
                 SET Status = @Status,
-                    CheckedInAt = CASE WHEN @Status = 'CheckedIn' THEN SYSDATETIMEOFFSET() ELSE CheckedInAt END
+                    CheckedInAt = CASE WHEN @Status = 'CheckedIn' THEN now() ELSE CheckedInAt END
                 WHERE AppointmentId = @Id", c);
-            cmd.Parameters.AddWithValue("@Status", newStatus);
+            cmd.Parameters.Add(Txt("@Status", newStatus));
             cmd.Parameters.AddWithValue("@Id", appointmentId);
             if (cmd.ExecuteNonQuery() > 0)
                 TryLog(null, $"Appointment {newStatus}", "Appointment", appointmentId.ToString(), DescribeAppointment(appointmentId));
@@ -807,7 +643,7 @@ namespace Clinic360.Services
         {
             var list = new List<SelectListItem>();
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT p.PatientId, pu.FirstName, pu.LastName, pu.Email
                 FROM Patients p INNER JOIN AspNetUsers pu ON p.UserId = pu.Id
                 ORDER BY pu.FirstName, pu.Email", c);
@@ -827,7 +663,7 @@ namespace Clinic360.Services
         {
             var list = new List<SelectListItem>();
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT d.DoctorId, du.FirstName, du.LastName, du.Email
                 FROM Doctors d INNER JOIN AspNetUsers du ON d.UserId = du.Id
                 ORDER BY d.DoctorId", c);
@@ -847,7 +683,7 @@ namespace Clinic360.Services
         {
             var list = new List<DoctorFilterViewModel>();
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT d.DoctorId, du.FirstName, du.LastName, du.Email
                 FROM Doctors d INNER JOIN AspNetUsers du ON d.UserId = du.Id
                 ORDER BY d.DoctorId", c);
@@ -869,7 +705,7 @@ namespace Clinic360.Services
         {
             var list = new List<SelectListItem>();
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT d.UserId, u.FirstName, u.LastName, u.Email
                 FROM Doctors d INNER JOIN AspNetUsers u ON d.UserId = u.Id
                 ORDER BY u.Email", c);
@@ -894,11 +730,11 @@ namespace Clinic360.Services
 
             bool hasSearch = !string.IsNullOrWhiteSpace(searchString);
             if (hasSearch)
-                sql.Append(" AND (u.Email LIKE @Search OR u.FirstName LIKE @Search OR u.LastName LIKE @Search OR p.PatientNumber LIKE @Search OR p.PhoneNumber LIKE @Search OR CONCAT(u.FirstName, ' ', u.LastName) LIKE @Search)");
+                sql.Append(" AND (u.Email ILIKE @Search OR u.FirstName ILIKE @Search OR u.LastName ILIKE @Search OR p.PatientNumber ILIKE @Search OR p.PhoneNumber ILIKE @Search OR CONCAT(u.FirstName, ' ', u.LastName) ILIKE @Search)");
             sql.Append(" ORDER BY p.PatientId DESC");
 
             using var c = Open();
-            using var cmd = new SqlCommand(sql.ToString(), c);
+            using var cmd = new NpgsqlCommand(sql.ToString(), c);
             if (hasSearch) cmd.Parameters.AddWithValue("@Search", $"%{searchString!.Trim()}%");
 
             using var r = cmd.ExecuteReader();
@@ -925,15 +761,17 @@ namespace Clinic360.Services
 
         // =====================================================================
         //  REGISTRATION
+        //  A UNIQUE index on NormalizedEmail (see the extra SQL) stops two people
+        //  registering the same email at the same moment.
         // =====================================================================
-        private static string EnsureRole(SqlConnection c, SqlTransaction tx, string roleName)
+        private static string EnsureRole(NpgsqlConnection c, NpgsqlTransaction tx, string roleName)
         {
-            using var find = new SqlCommand("SELECT Id FROM AspNetRoles WHERE Name = @Name", c, tx);
+            using var find = new NpgsqlCommand("SELECT Id FROM AspNetRoles WHERE Name = @Name", c, tx);
             find.Parameters.AddWithValue("@Name", roleName);
             if (find.ExecuteScalar() is string existing) return existing;
 
             var id = Guid.NewGuid().ToString();
-            using var ins = new SqlCommand(
+            using var ins = new NpgsqlCommand(
                 "INSERT INTO AspNetRoles (Id, Name, NormalizedName) VALUES (@Id, @Name, @Norm)", c, tx);
             ins.Parameters.AddWithValue("@Id", id);
             ins.Parameters.AddWithValue("@Name", roleName);
@@ -943,45 +781,48 @@ namespace Clinic360.Services
         }
 
         /// <summary>Random patient number that is guaranteed unused (no UNIQUE-constraint collisions).</summary>
-        private static string NewPatientNumber(SqlConnection c, SqlTransaction tx)
+        private static string NewPatientNumber(NpgsqlConnection c, NpgsqlTransaction tx)
         {
             for (int attempt = 0; attempt < 20; attempt++)
             {
                 var number = $"P-{System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000)}";
-                using var cmd = new SqlCommand("SELECT COUNT(*) FROM Patients WHERE PatientNumber = @N", c, tx);
+                using var cmd = new NpgsqlCommand("SELECT COUNT(*) FROM Patients WHERE PatientNumber = @N", c, tx);
                 cmd.Parameters.AddWithValue("@N", number);
-                if ((int)cmd.ExecuteScalar()! == 0) return number;
+                if (Convert.ToInt32(cmd.ExecuteScalar()) == 0) return number;
             }
             throw new InvalidOperationException("Could not generate a unique patient number.");
         }
 
-        private static string InsertUser(SqlConnection c, SqlTransaction tx, string email, string password,
+        private static string InsertUser(NpgsqlConnection c, NpgsqlTransaction tx, string email, string password,
                                          string? firstName, string? lastName, string? phone)
         {
             var userId = Guid.NewGuid().ToString();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 INSERT INTO AspNetUsers (Id, Email, NormalizedEmail, UserName, NormalizedUserName, PasswordHash,
                                          SecurityStamp, IsActive, FirstName, LastName, PhoneNumber)
-                VALUES (@Id, @Email, @Norm, @Email, @Norm, @Hash, @Stamp, 1, @First, @Last, @Phone)", c, tx);
+                VALUES (@Id, @Email, @Norm, @Email, @Norm, @Hash, @Stamp, TRUE, @First, @Last, @Phone)", c, tx);
             cmd.Parameters.AddWithValue("@Id", userId);
             cmd.Parameters.AddWithValue("@Email", email);
             cmd.Parameters.AddWithValue("@Norm", email.ToUpperInvariant());
             cmd.Parameters.AddWithValue("@Hash", PasswordHelper.Hash(password));
             cmd.Parameters.AddWithValue("@Stamp", Guid.NewGuid().ToString());
-            cmd.Parameters.AddWithValue("@First", Db(firstName));
-            cmd.Parameters.AddWithValue("@Last", Db(lastName));
+            cmd.Parameters.Add(Txt("@First", firstName));
+            cmd.Parameters.Add(Txt("@Last", lastName));
             cmd.Parameters.AddWithValue("@Phone", phone ?? "");
             cmd.ExecuteNonQuery();
             return userId;
         }
 
-        private static void LinkRole(SqlConnection c, SqlTransaction tx, string userId, string roleId)
+        private static void LinkRole(NpgsqlConnection c, NpgsqlTransaction tx, string userId, string roleId)
         {
-            using var cmd = new SqlCommand("INSERT INTO AspNetUserRoles (UserId, RoleId) VALUES (@U, @R)", c, tx);
+            using var cmd = new NpgsqlCommand("INSERT INTO AspNetUserRoles (UserId, RoleId) VALUES (@U, @R)", c, tx);
             cmd.Parameters.AddWithValue("@U", userId);
             cmd.Parameters.AddWithValue("@R", roleId);
             cmd.ExecuteNonQuery();
         }
+
+        private static NpgsqlParameter DateParam(string name, DateTime value) =>
+            new(name, NpgsqlDbType.Date) { Value = value.Date };
 
         public bool RegisterUser(string email, string password, string role, string firstName, string lastName, string phone)
         {
@@ -989,10 +830,10 @@ namespace Clinic360.Services
             using var tx = c.BeginTransaction();
             try
             {
-                using (var check = new SqlCommand("SELECT COUNT(*) FROM AspNetUsers WHERE Email = @Email", c, tx))
+                using (var check = new NpgsqlCommand("SELECT COUNT(*) FROM AspNetUsers WHERE NormalizedEmail = @Email", c, tx))
                 {
-                    check.Parameters.AddWithValue("@Email", email);
-                    if ((int)check.ExecuteScalar()! > 0) { tx.Rollback(); return false; }
+                    check.Parameters.AddWithValue("@Email", email.Trim().ToUpperInvariant());
+                    if (Convert.ToInt32(check.ExecuteScalar()) > 0) { tx.Rollback(); return false; }
                 }
 
                 var userId = InsertUser(c, tx, email, password, firstName, lastName, phone);
@@ -1000,9 +841,9 @@ namespace Clinic360.Services
 
                 if (role == "Patient")
                 {
-                    using var cmd = new SqlCommand(@"
+                    using var cmd = new NpgsqlCommand(@"
                         INSERT INTO Patients (UserId, PatientNumber, DateOfBirth, PhoneNumber, Allergies)
-                        VALUES (@UserId, @PatientNumber, '1990-01-01', @Phone, 'None')", c, tx);
+                        VALUES (@UserId, @PatientNumber, DATE '1990-01-01', @Phone, 'None')", c, tx);
                     cmd.Parameters.AddWithValue("@UserId", userId);
                     cmd.Parameters.AddWithValue("@PatientNumber", NewPatientNumber(c, tx));
                     cmd.Parameters.AddWithValue("@Phone", phone ?? "");
@@ -1010,9 +851,9 @@ namespace Clinic360.Services
                 }
                 else if (role == "Doctor")
                 {
-                    using var cmd = new SqlCommand(@"
+                    using var cmd = new NpgsqlCommand(@"
                         INSERT INTO Doctors (UserId, Specialization, IsActive)
-                        VALUES (@UserId, 'General Practice', 1)", c, tx);
+                        VALUES (@UserId, 'General Practice', TRUE)", c, tx);
                     cmd.Parameters.AddWithValue("@UserId", userId);
                     cmd.ExecuteNonQuery();
                 }
@@ -1021,53 +862,37 @@ namespace Clinic360.Services
                 TryLog(null, "Account Created", "User", email, $"Role: {role}");
                 return true;
             }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+            {
+                SafeRollback(tx);
+                return false;
+            }
             catch
             {
-                try { tx.Rollback(); } catch { }
+                SafeRollback(tx);
                 throw;
             }
         }
 
         /// <summary>
-        /// Registers a patient with a random temporary password (no more hard-coded "patient123").
-        /// Returns that password so reception can hand it to the patient.
-        /// </summary>
-        /// 
-
-
-        /// <summary>
-        /// Creates a patient account using the password and personal details
-        /// supplied by the patient during app registration.
-        /// Returns false if the email is already registered.
+        /// Creates a patient account using the password and personal details supplied by the patient
+        /// during app registration. Returns false if the email is already registered.
         /// </summary>
         public bool RegisterPatientAccount(
-            string firstName,
-            string lastName,
-            string email,
-            string password,
-            string phone,
-            DateTime dob,
-            string allergies,
-            out string userId)
+            string firstName, string lastName, string email, string password,
+            string phone, DateTime dob, string allergies, out string userId)
         {
             userId = string.Empty;
 
             using var c = Open();
-            using var tx = c.BeginTransaction(IsolationLevel.Serializable);
+            using var tx = c.BeginTransaction();
 
             try
             {
-                // Check for an existing account while protecting against
-                // simultaneous registration attempts for the same email.
-                using (var check = new SqlCommand(@"
-            SELECT COUNT(*)
-            FROM AspNetUsers WITH (UPDLOCK, HOLDLOCK)
-            WHERE NormalizedEmail = @Email", c, tx))
+                using (var check = new NpgsqlCommand(
+                    "SELECT COUNT(*) FROM AspNetUsers WHERE NormalizedEmail = @Email", c, tx))
                 {
-                    check.Parameters.AddWithValue(
-                        "@Email",
-                        email.Trim().ToUpperInvariant());
-
+                    check.Parameters.AddWithValue("@Email", email.Trim().ToUpperInvariant());
                     if (Convert.ToInt32(check.ExecuteScalar()) > 0)
                     {
                         tx.Rollback();
@@ -1075,71 +900,44 @@ namespace Clinic360.Services
                     }
                 }
 
-                // Create the user and securely hash the password.
-                userId = InsertUser(
-                    c,
-                    tx,
-                    email.Trim(),
-                    password,
-                    firstName.Trim(),
-                    lastName.Trim(),
-                    phone.Trim());
+                userId = InsertUser(c, tx, email.Trim(), password, firstName.Trim(), lastName.Trim(), phone.Trim());
+                LinkRole(c, tx, userId, EnsureRole(c, tx, "Patient"));
 
-                // Assign the Patient role.
-                string roleId = EnsureRole(c, tx, "Patient");
-                LinkRole(c, tx, userId, roleId);
-
-                // Generate the patient number and save the actual details.
-                using (var cmd = new SqlCommand(@"
-            INSERT INTO Patients
-                (UserId, PatientNumber, DateOfBirth, PhoneNumber, Allergies)
-            VALUES
-                (@UserId, @PatientNumber, @DOB, @Phone, @Allergies)", c, tx))
+                using (var cmd = new NpgsqlCommand(@"
+                    INSERT INTO Patients (UserId, PatientNumber, DateOfBirth, PhoneNumber, Allergies)
+                    VALUES (@UserId, @PatientNumber, @DOB, @Phone, @Allergies)", c, tx))
                 {
                     cmd.Parameters.AddWithValue("@UserId", userId);
-                    cmd.Parameters.AddWithValue(
-                        "@PatientNumber",
-                        NewPatientNumber(c, tx));
-                    cmd.Parameters.AddWithValue("@DOB", dob.Date);
-                    cmd.Parameters.AddWithValue(
-                        "@Phone",
-                        string.IsNullOrWhiteSpace(phone) ? DBNull.Value : phone.Trim());
-                    cmd.Parameters.AddWithValue(
-                        "@Allergies",
-                        string.IsNullOrWhiteSpace(allergies)
-                            ? "None"
-                            : allergies.Trim());
-
+                    cmd.Parameters.AddWithValue("@PatientNumber", NewPatientNumber(c, tx));
+                    cmd.Parameters.Add(DateParam("@DOB", dob));
+                    cmd.Parameters.Add(Txt("@Phone", string.IsNullOrWhiteSpace(phone) ? null : phone.Trim()));
+                    cmd.Parameters.AddWithValue("@Allergies", string.IsNullOrWhiteSpace(allergies) ? "None" : allergies.Trim());
                     cmd.ExecuteNonQuery();
                 }
 
                 tx.Commit();
 
-                TryLog(
-                    userId,
-                    "Account Created",
-                    "User",
-                    email,
-                    "Patient registered through the mobile application.");
-
+                TryLog(userId, "Account Created", "User", email, "Patient registered through the mobile application.");
                 return true;
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+            {
+                SafeRollback(tx);
+                userId = string.Empty;
+                return false;
             }
             catch
             {
-                try
-                {
-                    tx.Rollback();
-                }
-                catch
-                {
-                    // Transaction may already have rolled back.
-                }
-
+                SafeRollback(tx);
                 userId = string.Empty;
                 throw;
             }
         }
 
+        /// <summary>
+        /// Registers a patient with a random temporary password.
+        /// Returns that password so reception can hand it to the patient.
+        /// </summary>
         public string RegisterPatient(string firstName, string lastName, string email, string phone, DateTime dob, string allergies)
         {
             var tempPassword = PasswordHelper.GenerateTemporaryPassword();
@@ -1148,23 +946,23 @@ namespace Clinic360.Services
             using var tx = c.BeginTransaction();
             try
             {
-                using (var check = new SqlCommand(
-                    "SELECT COUNT(*) FROM AspNetUsers WITH (UPDLOCK, HOLDLOCK) WHERE Email = @Email", c, tx))
+                using (var check = new NpgsqlCommand(
+                    "SELECT COUNT(*) FROM AspNetUsers WHERE NormalizedEmail = @Email", c, tx))
                 {
-                    check.Parameters.AddWithValue("@Email", email);
-                    if ((int)check.ExecuteScalar()! > 0)
+                    check.Parameters.AddWithValue("@Email", email.Trim().ToUpperInvariant());
+                    if (Convert.ToInt32(check.ExecuteScalar()) > 0)
                         throw new InvalidOperationException("A user with this email address already exists.");
                 }
 
                 var userId = InsertUser(c, tx, email, tempPassword, firstName, lastName, phone);
                 LinkRole(c, tx, userId, EnsureRole(c, tx, "Patient"));
 
-                using var cmd = new SqlCommand(@"
+                using var cmd = new NpgsqlCommand(@"
                     INSERT INTO Patients (UserId, PatientNumber, DateOfBirth, PhoneNumber, Allergies)
                     VALUES (@UserId, @PatientNumber, @DOB, @Phone, @Allergies)", c, tx);
                 cmd.Parameters.AddWithValue("@UserId", userId);
                 cmd.Parameters.AddWithValue("@PatientNumber", NewPatientNumber(c, tx));
-                cmd.Parameters.AddWithValue("@DOB", dob);
+                cmd.Parameters.Add(DateParam("@DOB", dob));
                 cmd.Parameters.AddWithValue("@Phone", phone ?? "");
                 cmd.Parameters.AddWithValue("@Allergies", string.IsNullOrWhiteSpace(allergies) ? "None" : allergies);
                 cmd.ExecuteNonQuery();
@@ -1172,9 +970,14 @@ namespace Clinic360.Services
                 tx.Commit();
                 return tempPassword;
             }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
+            {
+                SafeRollback(tx);
+                throw new InvalidOperationException("A user with this email address already exists.");
+            }
             catch
             {
-                try { tx.Rollback(); } catch { }
+                SafeRollback(tx);
                 throw;
             }
         }
@@ -1184,15 +987,34 @@ namespace Clinic360.Services
         // =====================================================================
 
         public bool EmailExists(string email)
-            => Convert.ToInt32(ExecuteScalar("SELECT COUNT(*) FROM AspNetUsers WHERE Email = @E",
-                new SqlParameter("@E", email))) > 0;
+            => Convert.ToInt32(ExecuteScalar("SELECT COUNT(*) FROM AspNetUsers WHERE lower(Email) = lower(@E)",
+                new NpgsqlParameter("@E", email))) > 0;
 
         public int CountPatientsRegisteredOn(DateTime date)
         {
             var (from, to) = Span(date, date.AddDays(1));
             return Convert.ToInt32(ExecuteScalar(
                 "SELECT COUNT(*) FROM Patients WHERE CreatedAt >= @From AND CreatedAt < @To",
-                new SqlParameter("@From", from), new SqlParameter("@To", to)));
+                Ts("@From", from), Ts("@To", to)));
+        }
+
+        /// <summary>
+        /// Makes bookings for the same doctor / same patient wait in line, so two people cannot grab the
+        /// same slot at the same moment. (This replaces SQL Server's UPDLOCK/HOLDLOCK.)
+        /// The locks let go by themselves when the transaction ends.
+        /// </summary>
+        private static void LockForBooking(NpgsqlConnection c, NpgsqlTransaction tx, int doctorId, int patientId)
+        {
+            using (var d = new NpgsqlCommand("SELECT pg_advisory_xact_lock(1, @Id)", c, tx))
+            {
+                d.Parameters.Add(Int("@Id", doctorId));
+                d.ExecuteNonQuery();
+            }
+            using (var p = new NpgsqlCommand("SELECT pg_advisory_xact_lock(2, @Id)", c, tx))
+            {
+                p.Parameters.Add(Int("@Id", patientId));
+                p.ExecuteNonQuery();
+            }
         }
 
         /// <summary>
@@ -1202,23 +1024,24 @@ namespace Clinic360.Services
         public int? TryBookAppointment(int patientId, int doctorId, DateTime startTime, string reason)
         {
             using var c = Open();
-            using var tx = c.BeginTransaction(IsolationLevel.Serializable);
+            using var tx = c.BeginTransaction();
 
-            var start = new DateTimeOffset(startTime);
+            var start = FromClinicTime(startTime);
             var end = start.AddMinutes(30);
 
+            LockForBooking(c, tx, doctorId, patientId);
             if (HasClash(c, tx, patientId, doctorId, start, end, 0)) return null;
 
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 INSERT INTO Appointments (PatientId, DoctorId, StartTime, EndTime, Status, Reason)
-                OUTPUT INSERTED.AppointmentId
-                VALUES (@P, @D, @Start, @End, 'Confirmed', @Reason)", c, tx);
+                VALUES (@P, @D, @Start, @End, 'Confirmed', @Reason)
+                RETURNING AppointmentId", c, tx);
             cmd.Parameters.AddWithValue("@P", patientId);
             cmd.Parameters.AddWithValue("@D", doctorId);
-            cmd.Parameters.AddWithValue("@Start", start);
-            cmd.Parameters.AddWithValue("@End", end);
-            cmd.Parameters.AddWithValue("@Reason", string.IsNullOrWhiteSpace(reason) ? DBNull.Value : reason.Trim());
-            var id = (int)cmd.ExecuteScalar()!;
+            cmd.Parameters.Add(Ts("@Start", start));
+            cmd.Parameters.Add(Ts("@End", end));
+            cmd.Parameters.Add(Txt("@Reason", string.IsNullOrWhiteSpace(reason) ? null : reason.Trim()));
+            var id = Convert.ToInt32(cmd.ExecuteScalar());
 
             tx.Commit();
             return id;
@@ -1228,12 +1051,13 @@ namespace Clinic360.Services
         public bool TryRescheduleAppointment(int appointmentId, DateTime newStart)
         {
             using var c = Open();
-            using var tx = c.BeginTransaction(IsolationLevel.Serializable);
+            using var tx = c.BeginTransaction();
 
             int patientId, doctorId;
-            using (var find = new SqlCommand(@"
-                SELECT PatientId, DoctorId FROM Appointments WITH (UPDLOCK)
-                WHERE AppointmentId = @Id AND Status IN ('Requested', 'Confirmed', 'CheckedIn', 'NoShow')", c, tx))
+            using (var find = new NpgsqlCommand(@"
+                SELECT PatientId, DoctorId FROM Appointments
+                WHERE AppointmentId = @Id AND Status IN ('Requested', 'Confirmed', 'CheckedIn', 'NoShow')
+                FOR UPDATE", c, tx))
             {
                 find.Parameters.AddWithValue("@Id", appointmentId);
                 using var r = find.ExecuteReader();
@@ -1242,16 +1066,18 @@ namespace Clinic360.Services
                 doctorId = r.GetInt32(1);
             }
 
-            var start = new DateTimeOffset(newStart);
+            var start = FromClinicTime(newStart);
             var end = start.AddMinutes(30);
+
+            LockForBooking(c, tx, doctorId, patientId);
             if (HasClash(c, tx, patientId, doctorId, start, end, appointmentId)) return false;
 
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 UPDATE Appointments
                 SET StartTime = @Start, EndTime = @End, Status = 'Confirmed', CheckedInAt = NULL
                 WHERE AppointmentId = @Id", c, tx);
-            cmd.Parameters.AddWithValue("@Start", start);
-            cmd.Parameters.AddWithValue("@End", end);
+            cmd.Parameters.Add(Ts("@Start", start));
+            cmd.Parameters.Add(Ts("@End", end));
             cmd.Parameters.AddWithValue("@Id", appointmentId);
             cmd.ExecuteNonQuery();
 
@@ -1259,11 +1085,11 @@ namespace Clinic360.Services
             return true;
         }
 
-        private static bool HasClash(SqlConnection c, SqlTransaction tx, int patientId, int doctorId,
+        private static bool HasClash(NpgsqlConnection c, NpgsqlTransaction tx, int patientId, int doctorId,
                                      DateTimeOffset start, DateTimeOffset end, int ignoreAppointmentId)
         {
-            using var cmd = new SqlCommand(@"
-                SELECT COUNT(*) FROM Appointments WITH (UPDLOCK, HOLDLOCK)
+            using var cmd = new NpgsqlCommand(@"
+                SELECT COUNT(*) FROM Appointments
                 WHERE (DoctorId = @D OR PatientId = @P)
                   AND AppointmentId <> @Ignore
                   AND Status NOT IN ('Cancelled', 'NoShow')
@@ -1271,9 +1097,9 @@ namespace Clinic360.Services
             cmd.Parameters.AddWithValue("@D", doctorId);
             cmd.Parameters.AddWithValue("@P", patientId);
             cmd.Parameters.AddWithValue("@Ignore", ignoreAppointmentId);
-            cmd.Parameters.AddWithValue("@Start", start);
-            cmd.Parameters.AddWithValue("@End", end);
-            return (int)cmd.ExecuteScalar()! > 0;
+            cmd.Parameters.Add(Ts("@Start", start));
+            cmd.Parameters.Add(Ts("@End", end));
+            return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
         }
 
         /// <summary>
@@ -1283,10 +1109,12 @@ namespace Clinic360.Services
         public bool TryReceptionStatusChange(int appointmentId, string newStatus)
         {
             string condition;
+            bool needsDayRange = false;
             switch (newStatus)
             {
                 case "CheckedIn":
                     condition = "Status IN ('Requested', 'Confirmed') AND StartTime >= @From AND StartTime < @To";
+                    needsDayRange = true;
                     break;
                 case "Confirmed":
                     condition = "Status IN ('Requested', 'CheckedIn')";
@@ -1295,26 +1123,28 @@ namespace Clinic360.Services
                     condition = "Status IN ('Requested', 'Confirmed', 'CheckedIn')";
                     break;
                 case "NoShow":
-                    condition = "Status IN ('Requested', 'Confirmed') AND StartTime <= SYSDATETIMEOFFSET()";
+                    condition = "Status IN ('Requested', 'Confirmed') AND StartTime <= now()";
                     break;
                 default:
                     return false;
             }
 
-            var (from, to) = Span(DateTime.Today, DateTime.Today.AddDays(1));
-
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 UPDATE Appointments
                 SET Status = @Status,
-                    CheckedInAt = CASE WHEN @Status = 'CheckedIn' THEN SYSDATETIMEOFFSET()
+                    CheckedInAt = CASE WHEN @Status = 'CheckedIn' THEN now()
                                        WHEN @Status = 'Confirmed' THEN NULL
                                        ELSE CheckedInAt END
                 WHERE AppointmentId = @Id AND " + condition, c);
-            cmd.Parameters.AddWithValue("@Status", newStatus);
+            cmd.Parameters.Add(Txt("@Status", newStatus));
             cmd.Parameters.AddWithValue("@Id", appointmentId);
-            cmd.Parameters.AddWithValue("@From", from);
-            cmd.Parameters.AddWithValue("@To", to);
+            if (needsDayRange)
+            {
+                var (from, to) = Span(DateTime.Today, DateTime.Today.AddDays(1));
+                cmd.Parameters.Add(Ts("@From", from));
+                cmd.Parameters.Add(Ts("@To", to));
+            }
             return cmd.ExecuteNonQuery() > 0;
         }
 
@@ -1325,13 +1155,13 @@ namespace Clinic360.Services
         {
             var list = new List<NotificationViewModel>();
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT n.NotificationId, n.Title, n.Message, n.Type, n.CreatedAt, n.ReadAt, su.Email AS SenderEmail
                 FROM Notifications n
                 LEFT JOIN AspNetUsers ru ON n.ReceiverUserId = ru.Id
                 LEFT JOIN AspNetUsers uu ON n.UserId = uu.Id
                 LEFT JOIN AspNetUsers su ON n.SenderUserId = su.Id
-                WHERE LTRIM(RTRIM(ru.Email)) = LTRIM(RTRIM(@Email)) OR LTRIM(RTRIM(uu.Email)) = LTRIM(RTRIM(@Email))
+                WHERE lower(trim(ru.Email)) = lower(trim(@Email)) OR lower(trim(uu.Email)) = lower(trim(@Email))
                 ORDER BY n.CreatedAt DESC", c);
             cmd.Parameters.AddWithValue("@Email", email);
 
@@ -1345,7 +1175,7 @@ namespace Clinic360.Services
                     Title = r["Title"].ToString()!,
                     Message = r["Message"].ToString()!,
                     Type = r["Type"].ToString()!,
-                    CreatedAt = (DateTimeOffset)r["CreatedAt"],
+                    CreatedAt = ReadTs(r, "CreatedAt"),
                     IsRead = r["ReadAt"] != DBNull.Value,
                     SenderName = senderEmail == null ? "System" : NameHelper.Display(null, null, senderEmail, "System")
                 });
@@ -1357,11 +1187,11 @@ namespace Clinic360.Services
         public bool MarkNotificationAsRead(int notificationId, string userEmail)
         {
             using var c = Open();
-            using var cmd = new SqlCommand(@"
-                UPDATE Notifications SET ReadAt = SYSDATETIMEOFFSET()
+            using var cmd = new NpgsqlCommand(@"
+                UPDATE Notifications SET ReadAt = now()
                 WHERE NotificationId = @Id AND ReadAt IS NULL
                   AND EXISTS (SELECT 1 FROM AspNetUsers u
-                              WHERE u.Email = @Email
+                              WHERE lower(u.Email) = lower(@Email)
                                 AND (u.Id = Notifications.ReceiverUserId OR u.Id = Notifications.UserId))", c);
             cmd.Parameters.AddWithValue("@Id", notificationId);
             cmd.Parameters.AddWithValue("@Email", userEmail);
@@ -1372,7 +1202,7 @@ namespace Clinic360.Services
         public void MarkNotificationAsRead(int notificationId)
         {
             using var c = Open();
-            using var cmd = new SqlCommand("UPDATE Notifications SET ReadAt = SYSDATETIMEOFFSET() WHERE NotificationId = @Id", c);
+            using var cmd = new NpgsqlCommand("UPDATE Notifications SET ReadAt = now() WHERE NotificationId = @Id", c);
             cmd.Parameters.AddWithValue("@Id", notificationId);
             cmd.ExecuteNonQuery();
         }
@@ -1380,11 +1210,11 @@ namespace Clinic360.Services
         public void MarkAllNotificationsAsReadByEmail(string email)
         {
             using var c = Open();
-            using var cmd = new SqlCommand(@"
-                UPDATE Notifications SET ReadAt = SYSDATETIMEOFFSET()
+            using var cmd = new NpgsqlCommand(@"
+                UPDATE Notifications SET ReadAt = now()
                 WHERE ReadAt IS NULL
                   AND EXISTS (SELECT 1 FROM AspNetUsers u
-                              WHERE u.Email = @Email
+                              WHERE lower(u.Email) = lower(@Email)
                                 AND (u.Id = Notifications.ReceiverUserId OR u.Id = Notifications.UserId))", c);
             cmd.Parameters.AddWithValue("@Email", email);
             cmd.ExecuteNonQuery();
@@ -1394,13 +1224,13 @@ namespace Clinic360.Services
         {
             var list = new List<NotificationViewModel>();
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT n.NotificationId, n.Title, n.Message, n.Type, n.CreatedAt, n.ReadAt,
                        ru.FirstName, ru.LastName, ru.Email AS ReceiverEmail
                 FROM Notifications n
                 INNER JOIN AspNetUsers su ON n.SenderUserId = su.Id
                 INNER JOIN AspNetUsers ru ON n.ReceiverUserId = ru.Id
-                WHERE su.Email = @SenderEmail
+                WHERE lower(su.Email) = lower(@SenderEmail)
                 ORDER BY n.CreatedAt DESC", c);
             cmd.Parameters.AddWithValue("@SenderEmail", senderEmail);
 
@@ -1413,7 +1243,7 @@ namespace Clinic360.Services
                     Title = r["Title"].ToString()!,
                     Message = r["Message"].ToString()!,
                     Type = r["Type"].ToString()!,
-                    CreatedAt = (DateTimeOffset)r["CreatedAt"],
+                    CreatedAt = ReadTs(r, "CreatedAt"),
                     IsRead = r["ReadAt"] != DBNull.Value,
                     ReceiverName = NameHelper.Doctor(r["FirstName"] as string, r["LastName"] as string, r["ReceiverEmail"] as string)
                 });
@@ -1427,9 +1257,9 @@ namespace Clinic360.Services
             if (string.IsNullOrEmpty(senderId)) return;
 
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 INSERT INTO Notifications (UserId, SenderUserId, ReceiverUserId, Title, Message, Type, CreatedAt)
-                VALUES (@UserId, @Sender, @Receiver, @Title, @Message, @Type, SYSDATETIMEOFFSET())", c);
+                VALUES (@UserId, @Sender, @Receiver, @Title, @Message, @Type, now())", c);
             cmd.Parameters.AddWithValue("@UserId", receiverUserId);
             cmd.Parameters.AddWithValue("@Sender", senderId);
             cmd.Parameters.AddWithValue("@Receiver", receiverUserId);
@@ -1446,7 +1276,7 @@ namespace Clinic360.Services
         {
             var list = new List<AuditLogViewModel>();
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT a.AuditLogId, a.Action, a.EntityType, a.EntityId, a.Timestamp,
                        u.FirstName, u.LastName, u.Email AS UserEmail
                 FROM AuditLogs a
@@ -1464,42 +1294,42 @@ namespace Clinic360.Services
         public (List<AuditEntryViewModel> Items, int Total) SearchAuditLogs(AuditFilter filter, int pageNumber, int pageSize)
         {
             var where = new StringBuilder(" WHERE 1 = 1");
-            var values = new List<(string Name, object Value)>();
+            var values = new List<NpgsqlParameter>();
 
-            void Add(string clause, string name, object value)
+            void Add(string clause, NpgsqlParameter parameter)
             {
                 where.Append(clause);
-                values.Add((name, value));
+                values.Add(parameter);
             }
 
             if (!string.IsNullOrWhiteSpace(filter.Search))
-                Add(" AND (a.Action LIKE @S OR a.Details LIKE @S OR a.EntityId LIKE @S OR u.Email LIKE @S OR CONCAT(u.FirstName, ' ', u.LastName) LIKE @S)",
-                    "@S", $"%{filter.Search.Trim()}%");
+                Add(" AND (a.Action ILIKE @S OR a.Details ILIKE @S OR a.EntityId ILIKE @S OR u.Email ILIKE @S OR CONCAT(u.FirstName, ' ', u.LastName) ILIKE @S)",
+                    Txt("@S", $"%{filter.Search.Trim()}%"));
             if (filter.Actor == "system") where.Append(" AND a.UserId IS NULL");
-            else if (!string.IsNullOrEmpty(filter.Actor)) Add(" AND a.UserId = @Actor", "@Actor", filter.Actor);
-            if (!string.IsNullOrEmpty(filter.ActionName)) Add(" AND a.Action = @Action", "@Action", filter.ActionName);
-            if (!string.IsNullOrEmpty(filter.EntityType)) Add(" AND a.EntityType = @Type", "@Type", filter.EntityType);
-            if (filter.From.HasValue) Add(" AND a.Timestamp >= @From", "@From", new DateTimeOffset(filter.From.Value.Date));
+            else if (!string.IsNullOrEmpty(filter.Actor)) Add(" AND a.UserId = @Actor", Txt("@Actor", filter.Actor));
+            if (!string.IsNullOrEmpty(filter.ActionName)) Add(" AND a.Action = @Action", Txt("@Action", filter.ActionName));
+            if (!string.IsNullOrEmpty(filter.EntityType)) Add(" AND a.EntityType = @Type", Txt("@Type", filter.EntityType));
+            if (filter.From.HasValue) Add(" AND a.Timestamp >= @From", Ts("@From", FromClinicTime(filter.From.Value.Date)));
             if (filter.To.HasValue && filter.To.Value < DateTime.MaxValue.AddDays(-1))
-                Add(" AND a.Timestamp < @To", "@To", new DateTimeOffset(filter.To.Value.Date.AddDays(1)));
+                Add(" AND a.Timestamp < @To", Ts("@To", FromClinicTime(filter.To.Value.Date.AddDays(1))));
 
             const string source = " FROM AuditLogs a LEFT JOIN AspNetUsers u ON a.UserId = u.Id";
 
             using var c = Open();
             int total;
-            using (var count = new SqlCommand("SELECT COUNT(*)" + source + where, c))
+            using (var count = new NpgsqlCommand("SELECT COUNT(*)" + source + where, c))
             {
-                foreach (var v in values) count.Parameters.AddWithValue(v.Name, v.Value);
-                total = (int)count.ExecuteScalar()!;
+                foreach (var v in values) count.Parameters.Add(v.Clone());
+                total = Convert.ToInt32(count.ExecuteScalar());
             }
 
             var sql = "SELECT a.AuditLogId, a.Action, a.EntityType, a.EntityId, a.Details, a.Timestamp, u.FirstName, u.LastName, u.Email AS UserEmail"
                       + source + where + " ORDER BY a.Timestamp DESC, a.AuditLogId DESC";
-            if (pageSize > 0) sql += " OFFSET @Skip ROWS FETCH NEXT @Take ROWS ONLY";
+            if (pageSize > 0) sql += " LIMIT @Take OFFSET @Skip";
 
             var items = new List<AuditEntryViewModel>();
-            using var cmd = new SqlCommand(sql, c);
-            foreach (var v in values) cmd.Parameters.AddWithValue(v.Name, v.Value);
+            using var cmd = new NpgsqlCommand(sql, c);
+            foreach (var v in values) cmd.Parameters.Add(v.Clone());
             if (pageSize > 0)
             {
                 cmd.Parameters.AddWithValue("@Skip", (Math.Max(1, pageNumber) - 1) * pageSize);
@@ -1537,13 +1367,13 @@ namespace Clinic360.Services
         {
             var list = new List<SelectListItem>();
             using var c = Open();
-            using var cmd = new SqlCommand(sql, c);
+            using var cmd = new NpgsqlCommand(sql, c);
             using var r = cmd.ExecuteReader();
             while (r.Read()) list.Add(new SelectListItem { Value = r["Value"].ToString(), Text = r["Text"].ToString()! });
             return list;
         }
 
-        private static AuditLogViewModel ReadAuditRow(SqlDataReader r) => new()
+        private static AuditLogViewModel ReadAuditRow(NpgsqlDataReader r) => new()
         {
             AuditLogId = Convert.ToInt32(r["AuditLogId"]),
             UserName = r["UserEmail"] == DBNull.Value
@@ -1552,14 +1382,14 @@ namespace Clinic360.Services
             Action = r["Action"].ToString()!,
             EntityType = r["EntityType"].ToString()!,
             EntityId = r["EntityId"].ToString()!,
-            Timestamp = (DateTimeOffset)r["Timestamp"]
+            Timestamp = ReadTs(r, "Timestamp")
         };
 
         public Dictionary<string, string> GetSettings()
         {
             var settings = new Dictionary<string, string>();
             using var c = Open();
-            using var cmd = new SqlCommand("SELECT SettingKey, SettingValue FROM SystemSettings", c);
+            using var cmd = new NpgsqlCommand("SELECT SettingKey, SettingValue FROM SystemSettings", c);
             using var r = cmd.ExecuteReader();
             while (r.Read()) settings[r["SettingKey"].ToString()!] = r["SettingValue"].ToString()!;
             return settings;
@@ -1573,11 +1403,9 @@ namespace Clinic360.Services
             {
                 foreach (var kvp in settings)
                 {
-                    using var cmd = new SqlCommand(@"
-                        IF EXISTS (SELECT 1 FROM SystemSettings WHERE SettingKey = @Key)
-                            UPDATE SystemSettings SET SettingValue = @Value WHERE SettingKey = @Key
-                        ELSE
-                            INSERT INTO SystemSettings (SettingKey, SettingValue) VALUES (@Key, @Value)", c, tx);
+                    using var cmd = new NpgsqlCommand(@"
+                        INSERT INTO SystemSettings (SettingKey, SettingValue) VALUES (@Key, @Value)
+                        ON CONFLICT (SettingKey) DO UPDATE SET SettingValue = EXCLUDED.SettingValue", c, tx);
                     cmd.Parameters.AddWithValue("@Key", kvp.Key);
                     cmd.Parameters.AddWithValue("@Value", kvp.Value);
                     cmd.ExecuteNonQuery();
@@ -1586,7 +1414,7 @@ namespace Clinic360.Services
             }
             catch
             {
-                try { tx.Rollback(); } catch { }
+                SafeRollback(tx);
                 throw;
             }
         }
@@ -1606,14 +1434,14 @@ namespace Clinic360.Services
 
             var data = new Dictionary<DateTime, int>();
             using (var c = Open())
-            using (var cmd = new SqlCommand(@"
-                SELECT CAST(StartTime AS DATE) AS ApptDate, COUNT(*) AS ApptCount
+            using (var cmd = new NpgsqlCommand($@"
+                SELECT CAST(StartTime AT TIME ZONE '{ClinicZoneSql}' AS DATE) AS ApptDate, COUNT(*) AS ApptCount
                 FROM Appointments
                 WHERE StartTime >= @Start AND StartTime < @End
-                GROUP BY CAST(StartTime AS DATE)", c))
+                GROUP BY 1", c))
             {
-                cmd.Parameters.AddWithValue("@Start", from);
-                cmd.Parameters.AddWithValue("@End", to);
+                cmd.Parameters.Add(Ts("@Start", from));
+                cmd.Parameters.Add(Ts("@End", to));
                 using var r = cmd.ExecuteReader();
                 while (r.Read())
                     data[Convert.ToDateTime(r["ApptDate"]).Date] = Convert.ToInt32(r["ApptCount"]);
@@ -1645,12 +1473,12 @@ namespace Clinic360.Services
                 + (start.HasValue && end.HasValue ? " WHERE StartTime >= @Start AND StartTime < @End" : "");
 
             using var c = Open();
-            using var cmd = new SqlCommand(sql, c);
+            using var cmd = new NpgsqlCommand(sql, c);
             if (start.HasValue && end.HasValue)
             {
                 var (from, to) = Span(start.Value, end.Value.AddDays(1));
-                cmd.Parameters.AddWithValue("@Start", from);
-                cmd.Parameters.AddWithValue("@End", to);
+                cmd.Parameters.Add(Ts("@Start", from));
+                cmd.Parameters.Add(Ts("@End", to));
             }
 
             using var r = cmd.ExecuteReader();
@@ -1678,13 +1506,13 @@ namespace Clinic360.Services
 
             var temp = new List<(string Name, int Count)>();
             using (var c = Open())
-            using (var cmd = new SqlCommand(sql, c))
+            using (var cmd = new NpgsqlCommand(sql, c))
             {
                 if (start.HasValue && end.HasValue)
                 {
                     var (from, to) = Span(start.Value, end.Value.AddDays(1));
-                    cmd.Parameters.AddWithValue("@Start", from);
-                    cmd.Parameters.AddWithValue("@End", to);
+                    cmd.Parameters.Add(Ts("@Start", from));
+                    cmd.Parameters.Add(Ts("@End", to));
                 }
                 using var r = cmd.ExecuteReader();
                 while (r.Read())
@@ -1710,7 +1538,7 @@ namespace Clinic360.Services
         {
             var list = new List<StaffViewModel>();
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT u.Id, u.Email, u.FirstName, u.LastName, u.PhoneNumber, u.IsActive, r.Name AS Role
                 FROM AspNetUsers u
                 LEFT JOIN AspNetUserRoles ur ON u.Id = ur.UserId
@@ -1740,14 +1568,14 @@ namespace Clinic360.Services
             var model = new AdminDashboardViewModel();
             using var c = Open();
 
-            using (var cmd = new SqlCommand(@"
+            using (var cmd = new NpgsqlCommand(@"
                 SELECT
                     (SELECT COUNT(*) FROM Patients) AS TotalPatients,
                     (SELECT COUNT(*) FROM Appointments) AS TotalAppointments,
                     (SELECT COUNT(DISTINCT u.Id) FROM AspNetUsers u
                       INNER JOIN AspNetUserRoles ur ON u.Id = ur.UserId
                       INNER JOIN AspNetRoles r ON ur.RoleId = r.Id
-                      WHERE u.IsActive = 1 AND r.Name <> 'Patient') AS ActiveStaff,
+                      WHERE u.IsActive = TRUE AND r.Name <> 'Patient') AS ActiveStaff,
                     (SELECT COUNT(*) FROM Appointments WHERE Status = 'Completed') AS CompletedAppointments", c))
             using (var r = cmd.ExecuteReader())
             {
@@ -1760,12 +1588,13 @@ namespace Clinic360.Services
                 }
             }
 
-            using (var cmd = new SqlCommand(@"
-                SELECT TOP 5 a.AuditLogId, a.Action, a.EntityType, a.EntityId, a.Timestamp,
+            using (var cmd = new NpgsqlCommand(@"
+                SELECT a.AuditLogId, a.Action, a.EntityType, a.EntityId, a.Timestamp,
                        u.FirstName, u.LastName, u.Email AS UserEmail
                 FROM AuditLogs a
                 LEFT JOIN AspNetUsers u ON a.UserId = u.Id
-                ORDER BY a.Timestamp DESC", c))
+                ORDER BY a.Timestamp DESC
+                LIMIT 5", c))
             using (var r = cmd.ExecuteReader())
             {
                 while (r.Read()) model.RecentActivity.Add(ReadAuditRow(r));
@@ -1778,7 +1607,7 @@ namespace Clinic360.Services
         public void ToggleUserStatus(string userId, bool isActive)
         {
             using var c = Open();
-            using var cmd = new SqlCommand("UPDATE AspNetUsers SET IsActive = @IsActive WHERE Id = @Id", c);
+            using var cmd = new NpgsqlCommand("UPDATE AspNetUsers SET IsActive = @IsActive WHERE Id = @Id", c);
             cmd.Parameters.AddWithValue("@IsActive", isActive);
             cmd.Parameters.AddWithValue("@Id", userId);
             cmd.ExecuteNonQuery();
@@ -1787,17 +1616,12 @@ namespace Clinic360.Services
         // =====================================================================
         //  LOW-LEVEL
         // =====================================================================
-        private static void ExecuteNonQuery(SqlConnection connection, string sql)
-        {
-            using var command = new SqlCommand(sql, connection);
-            command.ExecuteNonQuery();
-        }
 
-        /// <summary>Always pass user input as SqlParameters, never concatenate it into the SQL.</summary>
-        public object? ExecuteScalar(string sql, params SqlParameter[] parameters)
+        /// <summary>Always pass user input as parameters, never concatenate it into the SQL.</summary>
+        public object? ExecuteScalar(string sql, params NpgsqlParameter[] parameters)
         {
             using var c = Open();
-            using var command = new SqlCommand(sql, c);
+            using var command = new NpgsqlCommand(sql, c);
             if (parameters.Length > 0) command.Parameters.AddRange(parameters);
             var result = command.ExecuteScalar();
             return result is DBNull ? null : result;

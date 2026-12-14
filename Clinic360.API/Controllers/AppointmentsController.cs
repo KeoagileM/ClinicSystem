@@ -101,8 +101,8 @@ namespace Clinic360.API.Controllers
             for (var t = OpeningTime; t <= LastSlot; t += SlotLength)
             {
                 var start = day.Add(t);
-                var from = new DateTimeOffset(start);
-                var to = new DateTimeOffset(start.Add(SlotLength));
+                var from = DatabaseService.FromClinicTime(start);
+                var to = DatabaseService.FromClinicTime(start.Add(SlotLength));
 
                 slots.Add(new AppointmentSlotDto
                 {

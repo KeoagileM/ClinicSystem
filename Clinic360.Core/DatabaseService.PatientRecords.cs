@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 
 namespace Clinic360.Services
 {
@@ -41,7 +41,7 @@ namespace Clinic360.Services
             var byId = new Dictionary<int, PatientRecord>();
 
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT c.ConsultationId, c.AppointmentId, c.CompletedAt, c.Diagnosis,
                        a.StartTime, a.Reason,
                        d.DoctorId, d.Specialization,
@@ -55,12 +55,12 @@ namespace Clinic360.Services
                 INNER JOIN AspNetUsers u ON d.UserId = u.Id
                 LEFT JOIN Prescriptions pr ON pr.ConsultationId = c.ConsultationId
                 LEFT JOIN PrescriptionItems pi ON pi.PrescriptionId = pr.PrescriptionId
-                OUTER APPLY (SELECT TOP 1 FormName FROM Medications m WHERE m.NappiCode = pi.NappiCode) med
+                LEFT JOIN LATERAL (SELECT FormName FROM Medications m WHERE m.NappiCode = pi.NappiCode LIMIT 1) med ON TRUE
                 WHERE c.PatientId = @P
-                  AND (@C IS NULL OR c.ConsultationId = @C)
-                ORDER BY c.CompletedAt DESC, c.ConsultationId DESC, pi.PrescriptionItemId", c);
+                  AND (@C::int IS NULL OR c.ConsultationId = @C::int)
+                ORDER BY c.CompletedAt DESC NULLS LAST, c.ConsultationId DESC, pi.PrescriptionItemId", c);
             cmd.Parameters.AddWithValue("@P", patientId);
-            cmd.Parameters.AddWithValue("@C", consultationId.HasValue ? consultationId.Value : DBNull.Value);
+            cmd.Parameters.Add(Int("@C", consultationId));
 
             using var r = cmd.ExecuteReader();
             while (r.Read())
@@ -68,7 +68,7 @@ namespace Clinic360.Services
                 var id = Convert.ToInt32(r["ConsultationId"]);
                 if (!byId.TryGetValue(id, out var record))
                 {
-                    var date = r["CompletedAt"] is DateTimeOffset done ? done : (DateTimeOffset)r["StartTime"];
+                    var date = ReadTsN(r, "CompletedAt") ?? ReadTs(r, "StartTime");
                     record = new PatientRecord
                     {
                         ConsultationId = id,
@@ -91,7 +91,7 @@ namespace Clinic360.Services
                     record.Items.Add(new PatientRecordItem
                     {
                         PrescriptionItemId = Convert.ToInt32(r["PrescriptionItemId"]),
-                        PrescribedAt = r["PrescribedAt"] is DateTimeOffset p ? p : record.Date,
+                        PrescribedAt = ReadTsN(r, "PrescribedAt") ?? record.Date,
                         MedicationName = r["MedicationName"].ToString()!,
                         DosageInstructions = r["DosageInstructions"] as string,
                         Quantity = Convert.ToInt32(r["Quantity"]),
@@ -106,7 +106,7 @@ namespace Clinic360.Services
         public string GetPatientAllergies(int patientId)
         {
             var value = ExecuteScalar("SELECT Allergies FROM Patients WHERE PatientId = @P",
-                new SqlParameter("@P", patientId)) as string;
+                new NpgsqlParameter("@P", patientId)) as string;
             return string.IsNullOrWhiteSpace(value) ? "None" : value;
         }
     }

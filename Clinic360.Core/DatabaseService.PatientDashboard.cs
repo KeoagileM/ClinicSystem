@@ -1,5 +1,5 @@
 ﻿using System;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 
 namespace Clinic360.Services
 {
@@ -11,7 +11,7 @@ namespace Clinic360.Services
         public PatientDashboardStats GetPatientDashboardStats(int patientId, string userId)
         {
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT p.PatientNumber,
                     (SELECT COUNT(*) FROM Notifications n
                       WHERE n.ReadAt IS NULL
@@ -19,7 +19,7 @@ namespace Clinic360.Services
                     (SELECT COUNT(*) FROM Appointments a
                       WHERE a.PatientId = p.PatientId
                         AND a.Status IN ('Requested', 'Confirmed', 'CheckedIn')
-                        AND a.EndTime >= SYSDATETIMEOFFSET()) AS Upcoming
+                        AND a.EndTime >= now()) AS Upcoming
                 FROM Patients p
                 WHERE p.PatientId = @P", c);
             cmd.Parameters.AddWithValue("@U", userId);

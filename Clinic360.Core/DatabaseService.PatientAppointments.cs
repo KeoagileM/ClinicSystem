@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 
 namespace Clinic360.Services
 {
@@ -23,42 +22,42 @@ namespace Clinic360.Services
             INNER JOIN Doctors d ON a.DoctorId = d.DoctorId
             INNER JOIN AspNetUsers du ON d.UserId = du.Id";
 
-        private static PatientAppointmentRow ReadPatientAppointment(SqlDataReader r) => new(
+        private static PatientAppointmentRow ReadPatientAppointment(NpgsqlDataReader r) => new(
             Convert.ToInt32(r["AppointmentId"]),
             Convert.ToInt32(r["DoctorId"]),
             NameHelper.Doctor(r["FirstName"] as string, r["LastName"] as string, r["Email"] as string),
             r["Specialization"] as string ?? "",
-            (DateTimeOffset)r["StartTime"],
-            (DateTimeOffset)r["EndTime"],
+            ReadTs(r, "StartTime"),
+            ReadTs(r, "EndTime"),
             r["Status"].ToString()!,
             string.IsNullOrWhiteSpace(r["Reason"] as string) ? "General Consultation" : (string)r["Reason"]);
 
         public int? GetPatientIdByUserId(string userId)
         {
             var id = ExecuteScalar("SELECT PatientId FROM Patients WHERE UserId = @U",
-                new SqlParameter("@U", userId));
+                Txt("@U", userId));
             return id is null ? (int?)null : Convert.ToInt32(id);
         }
 
         public bool DoctorIsBookable(int doctorId)
         {
             var n = ExecuteScalar(@"
-                SELECT COUNT(1) FROM Doctors d
+                SELECT COUNT(*) FROM Doctors d
                 INNER JOIN AspNetUsers u ON d.UserId = u.Id
-                WHERE d.DoctorId = @D AND d.IsActive = 1 AND u.IsActive = 1",
-                new SqlParameter("@D", doctorId));
+                WHERE d.DoctorId = @D AND d.IsActive = TRUE AND u.IsActive = TRUE",
+                new NpgsqlParameter("@D", doctorId));
             return Convert.ToInt32(n) > 0;
         }
 
         public string? GetDoctorUserId(int doctorId)
             => ExecuteScalar("SELECT UserId FROM Doctors WHERE DoctorId = @D",
-                new SqlParameter("@D", doctorId)) as string;
+                new NpgsqlParameter("@D", doctorId)) as string;
 
         public List<PatientAppointmentRow> GetPatientAppointments(int patientId)
         {
             var list = new List<PatientAppointmentRow>();
             using var c = Open();
-            using var cmd = new SqlCommand(
+            using var cmd = new NpgsqlCommand(
                 "SELECT " + PatientApptColumns + PatientApptFrom +
                 " WHERE a.PatientId = @P ORDER BY a.StartTime DESC", c);
             cmd.Parameters.AddWithValue("@P", patientId);
@@ -70,7 +69,7 @@ namespace Clinic360.Services
         public PatientAppointmentRow? GetPatientAppointment(int patientId, int appointmentId)
         {
             using var c = Open();
-            using var cmd = new SqlCommand(
+            using var cmd = new NpgsqlCommand(
                 "SELECT " + PatientApptColumns + PatientApptFrom +
                 " WHERE a.AppointmentId = @Id AND a.PatientId = @P", c);
             cmd.Parameters.AddWithValue("@Id", appointmentId);
@@ -83,12 +82,13 @@ namespace Clinic360.Services
         public PatientAppointmentRow? GetNextPatientAppointment(int patientId)
         {
             using var c = Open();
-            using var cmd = new SqlCommand(
-                "SELECT TOP 1 " + PatientApptColumns + PatientApptFrom + @"
+            using var cmd = new NpgsqlCommand(
+                "SELECT " + PatientApptColumns + PatientApptFrom + @"
                  WHERE a.PatientId = @P
                    AND a.Status IN ('Requested', 'Confirmed', 'CheckedIn')
-                   AND a.EndTime >= SYSDATETIMEOFFSET()
-                 ORDER BY a.StartTime", c);
+                   AND a.EndTime >= now()
+                 ORDER BY a.StartTime
+                 LIMIT 1", c);
             cmd.Parameters.AddWithValue("@P", patientId);
             using var r = cmd.ExecuteReader();
             return r.Read() ? ReadPatientAppointment(r) : null;
@@ -99,17 +99,17 @@ namespace Clinic360.Services
         {
             var list = new List<(DateTimeOffset, DateTimeOffset)>();
             using var c = Open();
-            using var cmd = new SqlCommand(@"
+            using var cmd = new NpgsqlCommand(@"
                 SELECT StartTime, EndTime FROM Appointments
                 WHERE (DoctorId = @D OR PatientId = @P)
                   AND Status NOT IN ('Cancelled', 'NoShow')
                   AND StartTime < @To AND EndTime > @From", c);
             cmd.Parameters.AddWithValue("@D", doctorId);
             cmd.Parameters.AddWithValue("@P", patientId);
-            cmd.Parameters.AddWithValue("@From", new DateTimeOffset(day.Date));
-            cmd.Parameters.AddWithValue("@To", new DateTimeOffset(day.Date.AddDays(1)));
+            cmd.Parameters.Add(Ts("@From", FromClinicTime(day.Date)));
+            cmd.Parameters.Add(Ts("@To", FromClinicTime(day.Date.AddDays(1))));
             using var r = cmd.ExecuteReader();
-            while (r.Read()) list.Add(((DateTimeOffset)r["StartTime"], (DateTimeOffset)r["EndTime"]));
+            while (r.Read()) list.Add((ReadTs(r, "StartTime"), ReadTs(r, "EndTime")));
             return list;
         }
 
@@ -118,7 +118,7 @@ namespace Clinic360.Services
         {
             using var c = Open();
 
-            using (var cmd = new SqlCommand(@"
+            using (var cmd = new NpgsqlCommand(@"
                 UPDATE Appointments SET Status = 'Cancelled', CheckedInAt = NULL
                 WHERE AppointmentId = @Id AND PatientId = @P
                   AND Status IN ('Requested', 'Confirmed')
@@ -126,13 +126,13 @@ namespace Clinic360.Services
             {
                 cmd.Parameters.AddWithValue("@Id", appointmentId);
                 cmd.Parameters.AddWithValue("@P", patientId);
-                cmd.Parameters.AddWithValue("@Earliest", DateTimeOffset.Now + minNotice);
+                cmd.Parameters.Add(Ts("@Earliest", DateTimeOffset.UtcNow + minNotice));
                 if (cmd.ExecuteNonQuery() > 0) return PatientAppointmentResult.Done;
             }
 
             // Nothing changed: it either is not theirs / does not exist, or it may no longer be cancelled.
-            using var exists = new SqlCommand(
-                "SELECT COUNT(1) FROM Appointments WHERE AppointmentId = @Id AND PatientId = @P", c);
+            using var exists = new NpgsqlCommand(
+                "SELECT COUNT(*) FROM Appointments WHERE AppointmentId = @Id AND PatientId = @P", c);
             exists.Parameters.AddWithValue("@Id", appointmentId);
             exists.Parameters.AddWithValue("@P", patientId);
             return Convert.ToInt32(exists.ExecuteScalar()) > 0
@@ -145,15 +145,16 @@ namespace Clinic360.Services
             int patientId, int appointmentId, DateTime newStart, TimeSpan minNotice)
         {
             using var c = Open();
-            using var tx = c.BeginTransaction(IsolationLevel.Serializable);
+            using var tx = c.BeginTransaction();
 
             int doctorId;
             string status;
             DateTimeOffset currentStart;
 
-            using (var find = new SqlCommand(@"
-                SELECT DoctorId, Status, StartTime FROM Appointments WITH (UPDLOCK)
-                WHERE AppointmentId = @Id AND PatientId = @P", c, tx))
+            using (var find = new NpgsqlCommand(@"
+                SELECT DoctorId, Status, StartTime FROM Appointments
+                WHERE AppointmentId = @Id AND PatientId = @P
+                FOR UPDATE", c, tx))
             {
                 find.Parameters.AddWithValue("@Id", appointmentId);
                 find.Parameters.AddWithValue("@P", patientId);
@@ -161,25 +162,26 @@ namespace Clinic360.Services
                 if (!r.Read()) return PatientAppointmentResult.NotFound;
                 doctorId = r.GetInt32(0);
                 status = r.GetString(1);
-                currentStart = (DateTimeOffset)r[2];
+                currentStart = r.GetFieldValue<DateTimeOffset>(2);
             }
 
-            if (status is not ("Requested" or "Confirmed") || currentStart < DateTimeOffset.Now + minNotice)
+            if (status is not ("Requested" or "Confirmed") || currentStart < DateTimeOffset.UtcNow + minNotice)
                 return PatientAppointmentResult.NotAllowed;
 
-            var start = new DateTimeOffset(newStart);
+            var start = FromClinicTime(newStart);
             var end = start.AddMinutes(30);
 
+            LockForBooking(c, tx, doctorId, patientId);
             if (HasClash(c, tx, patientId, doctorId, start, end, appointmentId))
                 return PatientAppointmentResult.Clash;
 
-            using (var update = new SqlCommand(@"
+            using (var update = new NpgsqlCommand(@"
                 UPDATE Appointments
                 SET StartTime = @Start, EndTime = @End, Status = 'Confirmed', CheckedInAt = NULL
                 WHERE AppointmentId = @Id", c, tx))
             {
-                update.Parameters.AddWithValue("@Start", start);
-                update.Parameters.AddWithValue("@End", end);
+                update.Parameters.Add(Ts("@Start", start));
+                update.Parameters.Add(Ts("@End", end));
                 update.Parameters.AddWithValue("@Id", appointmentId);
                 update.ExecuteNonQuery();
             }

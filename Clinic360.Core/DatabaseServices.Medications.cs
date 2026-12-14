@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -8,7 +7,8 @@ using System.Text;
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using Clinic360.ViewModels;
-using Microsoft.Data.SqlClient;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace Clinic360.Services
 {
@@ -19,52 +19,20 @@ namespace Clinic360.Services
     /// <summary>
     /// Medication list: import of the Department of Health "Database of Medicine Prices" spreadsheet
     /// and fast search for the prescription autocomplete.
+    /// (The Medications table is created by supabase_schema.sql.)
     /// </summary>
     public partial class DatabaseService
     {
         // =====================================================================
-        //  SCHEMA
-        // =====================================================================
-        private void CreateMedicationTable(SqlConnection connection)
-        {
-            ExecuteNonQuery(connection, @"
-                IF NOT EXISTS (SELECT * FROM sysobjects WHERE name = 'Medications' AND xtype = 'U')
-                BEGIN
-                    CREATE TABLE Medications (
-                        MedicationId INT IDENTITY(1,1) PRIMARY KEY,
-                        NappiCode NVARCHAR(15) NOT NULL,
-                        Name NVARCHAR(200) NOT NULL,
-                        Ingredients NVARCHAR(2000) NULL,        -- e.g. 'Rosuvastatin 20 mg / Ezetimibe 10 mg'
-                        IngredientCount INT NOT NULL DEFAULT 1,
-                        FormCode NVARCHAR(20) NULL,
-                        FormName NVARCHAR(60) NULL,
-                        PackSize DECIMAL(18,2) NULL,
-                        Schedule NVARCHAR(30) NULL,
-                        OriginatorOrGeneric NVARCHAR(20) NULL,
-                        AtcCode NVARCHAR(20) NULL,
-                        Sep DECIMAL(18,2) NULL,                 -- single exit price incl. VAT
-                        UnitPrice DECIMAL(18,4) NULL,
-                        SalesVolume BIGINT NULL,                -- used to rank popular products first
-                        IsActive BIT NOT NULL DEFAULT 1,
-                        StatusNote NVARCHAR(200) NULL
-                    );
-                END");
-
-            ExecuteNonQuery(connection, @"
-                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Medications_Nappi')
-                    CREATE INDEX IX_Medications_Nappi ON Medications (NappiCode);
-                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Medications_Name')
-                    CREATE INDEX IX_Medications_Name ON Medications (Name);");
-        }
-
-        // =====================================================================
         //  SEARCH
         // =====================================================================
+
+        /// <summary>PostgreSQL LIKE treats \ % _ as special, so put a backslash in front of them.</summary>
         private static string EscapeLike(string s) =>
-            s.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
+            s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 
         /// <summary>
-        /// Every typed word must appear in the name or the ingredients.
+        /// Every typed word must appear in the name or the ingredients (upper/lower case ignored).
         /// Ranking: name starts with the first word, then a word in the name starts with it, then ingredient-only
         /// matches; single-ingredient products before combinations; then best-selling first.
         /// </summary>
@@ -76,17 +44,18 @@ namespace Clinic360.Services
             if (tokens.Count == 0) return list;
 
             var sql = new StringBuilder(@"
-                SELECT TOP (@Take) NappiCode, Name, Ingredients, FormName, FormCode, PackSize, Schedule, OriginatorOrGeneric, Sep
+                SELECT NappiCode, Name, Ingredients, FormName, FormCode, PackSize, Schedule, OriginatorOrGeneric, Sep
                 FROM Medications
-                WHERE IsActive = 1");
+                WHERE IsActive = TRUE");
             for (int i = 0; i < tokens.Count; i++)
-                sql.Append($" AND (Name LIKE @c{i} OR Ingredients LIKE @c{i})");
+                sql.Append($" AND (Name ILIKE @c{i} OR Ingredients ILIKE @c{i})");
             sql.Append(@"
-                ORDER BY CASE WHEN Name LIKE @prefix THEN 0 WHEN Name LIKE @word THEN 1 ELSE 2 END,
-                         IngredientCount, SalesVolume DESC, Name");
+                ORDER BY CASE WHEN Name ILIKE @prefix THEN 0 WHEN Name ILIKE @word THEN 1 ELSE 2 END,
+                         IngredientCount, SalesVolume DESC NULLS LAST, Name
+                LIMIT @Take");
 
             using var c = Open();
-            using var cmd = new SqlCommand(sql.ToString(), c);
+            using var cmd = new NpgsqlCommand(sql.ToString(), c);
             cmd.Parameters.AddWithValue("@Take", take);
             cmd.Parameters.AddWithValue("@prefix", tokens[0] + "%");
             cmd.Parameters.AddWithValue("@word", "% " + tokens[0] + "%");
@@ -113,7 +82,7 @@ namespace Clinic360.Services
 
         public MedicationListInfo GetMedicationListInfo()
         {
-            var count = Convert.ToInt32(ExecuteScalar("SELECT COUNT(*) FROM Medications WHERE IsActive = 1") ?? 0);
+            var count = Convert.ToInt32(ExecuteScalar("SELECT COUNT(*) FROM Medications WHERE IsActive = TRUE") ?? 0);
             var s = GetSettings();
             return new MedicationListInfo(count, s.GetValueOrDefault("MedicationList.Effective"), s.GetValueOrDefault("MedicationList.File"));
         }
@@ -174,7 +143,9 @@ namespace Clinic360.Services
             ["ODT"] = "Orally disintegrating tablet"
         };
 
-        private static string Clean(string? s) => string.IsNullOrWhiteSpace(s) ? "" : Whitespace.Replace(s, " ").Trim();
+        // PostgreSQL text cannot hold the NUL character, so remove it if a spreadsheet cell has one.
+        private static string Clean(string? s) =>
+            string.IsNullOrWhiteSpace(s) ? "" : Whitespace.Replace(s.Replace("\0", ""), " ").Trim();
 
         private static string CellText(IXLCell cell)
         {
@@ -337,74 +308,75 @@ namespace Clinic360.Services
             return (ordered, noNappi, duplicates, latest);
         }
 
+        // Small helpers for writing nullable values into the fast COPY import
+        private static void WriteText(NpgsqlBinaryImporter w, string? v)
+        {
+            if (v == null) w.WriteNull(); else w.Write(v, NpgsqlDbType.Varchar);
+        }
+
+        private static void WriteNumber(NpgsqlBinaryImporter w, decimal? v)
+        {
+            if (v == null) w.WriteNull(); else w.Write(v.Value, NpgsqlDbType.Numeric);
+        }
+
+        private static void WriteBig(NpgsqlBinaryImporter w, long? v)
+        {
+            if (v == null) w.WriteNull(); else w.Write(v.Value, NpgsqlDbType.Bigint);
+        }
+
         /// <summary>Replaces the Medications table with the contents of the spreadsheet (all-or-nothing).</summary>
         public MedicationImportResult ImportMedicationsFromExcel(string path)
         {
             var (products, skipped, dupes, effective) = ParseMedicationWorkbook(path);
             if (products.Count == 0) throw new InvalidDataException("No medicines were found in the spreadsheet.");
 
-            var table = new DataTable();
-            table.Columns.Add("NappiCode", typeof(string));
-            table.Columns.Add("Name", typeof(string));
-            table.Columns.Add("Ingredients", typeof(string));
-            table.Columns.Add("IngredientCount", typeof(int));
-            table.Columns.Add("FormCode", typeof(string));
-            table.Columns.Add("FormName", typeof(string));
-            table.Columns.Add("PackSize", typeof(decimal));
-            table.Columns.Add("Schedule", typeof(string));
-            table.Columns.Add("OriginatorOrGeneric", typeof(string));
-            table.Columns.Add("AtcCode", typeof(string));
-            table.Columns.Add("Sep", typeof(decimal));
-            table.Columns.Add("UnitPrice", typeof(decimal));
-            table.Columns.Add("SalesVolume", typeof(long));
-            table.Columns.Add("IsActive", typeof(bool));
-            table.Columns.Add("StatusNote", typeof(string));
-
             int active = 0;
-            foreach (var p in products)
-            {
-                bool isActive = p.Status == null || !InactiveStatus.IsMatch(p.Status);
-                if (isActive) active++;
-
-                table.Rows.Add(
-                    p.Nappi,
-                    Trunc(p.Name, 200),
-                    p.Ingredients.Count == 0 ? DBNull.Value : Trunc(string.Join(" / ", p.Ingredients), 2000),
-                    Math.Max(1, p.Ingredients.Count),
-                    (object?)p.FormCode ?? DBNull.Value,
-                    p.FormCode != null && FormNames.TryGetValue(p.FormCode, out var fn) ? fn : (object?)p.FormCode ?? DBNull.Value,
-                    (object?)p.PackSize ?? DBNull.Value,
-                    (object?)p.Schedule ?? DBNull.Value,
-                    (object?)p.Originator ?? DBNull.Value,
-                    (object?)p.Atc ?? DBNull.Value,
-                    (object?)p.Sep ?? DBNull.Value,
-                    (object?)p.UnitPrice ?? DBNull.Value,
-                    (object?)p.Volume ?? DBNull.Value,
-                    isActive,
-                    p.Status == null ? DBNull.Value : Trunc(p.Status, 200));
-            }
 
             using (var c = Open())
             using (var tx = c.BeginTransaction())
             {
                 try
                 {
-                    using (var del = new SqlCommand("DELETE FROM Medications", c, tx)) del.ExecuteNonQuery();
+                    using (var del = new NpgsqlCommand("DELETE FROM Medications", c, tx)) del.ExecuteNonQuery();
 
-                    using var bulk = new SqlBulkCopy(c, SqlBulkCopyOptions.Default, tx)
+                    // COPY is PostgreSQL's very fast bulk-insert (this replaces SqlBulkCopy)
+                    using (var writer = c.BeginBinaryImport(@"
+                        COPY Medications (NappiCode, Name, Ingredients, IngredientCount, FormCode, FormName, PackSize,
+                                          Schedule, OriginatorOrGeneric, AtcCode, Sep, UnitPrice, SalesVolume, IsActive, StatusNote)
+                        FROM STDIN (FORMAT BINARY)"))
                     {
-                        DestinationTableName = "Medications",
-                        BatchSize = 2000,
-                        BulkCopyTimeout = 120
-                    };
-                    foreach (DataColumn col in table.Columns) bulk.ColumnMappings.Add(col.ColumnName, col.ColumnName);
-                    bulk.WriteToServer(table);
+                        foreach (var p in products)
+                        {
+                            bool isActive = p.Status == null || !InactiveStatus.IsMatch(p.Status);
+                            if (isActive) active++;
+
+                            string? formName = p.FormCode != null && FormNames.TryGetValue(p.FormCode, out var fn) ? fn : p.FormCode;
+
+                            writer.StartRow();
+                            WriteText(writer, p.Nappi);
+                            WriteText(writer, Trunc(p.Name, 200));
+                            WriteText(writer, p.Ingredients.Count == 0 ? null : Trunc(string.Join(" / ", p.Ingredients), 2000));
+                            writer.Write(Math.Max(1, p.Ingredients.Count), NpgsqlDbType.Integer);
+                            WriteText(writer, p.FormCode);
+                            WriteText(writer, formName);
+                            WriteNumber(writer, p.PackSize);
+                            WriteText(writer, p.Schedule);
+                            WriteText(writer, p.Originator);
+                            WriteText(writer, p.Atc);
+                            WriteNumber(writer, p.Sep);
+                            WriteNumber(writer, p.UnitPrice);
+                            WriteBig(writer, p.Volume);
+                            writer.Write(isActive, NpgsqlDbType.Boolean);
+                            WriteText(writer, p.Status == null ? null : Trunc(p.Status, 200));
+                        }
+                        writer.Complete();
+                    }
 
                     tx.Commit();
                 }
                 catch
                 {
-                    try { tx.Rollback(); } catch { /* already rolled back */ }
+                    SafeRollback(tx);
                     throw;
                 }
             }

@@ -1,7 +1,7 @@
 ﻿using Clinic360.API.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Data.SqlClient;
+using Npgsql;
 
 namespace Clinic360.API.Controllers
 {
@@ -28,15 +28,15 @@ namespace Clinic360.API.Controllers
                        u.FirstName, u.LastName, u.Email
                 FROM Doctors d
                 INNER JOIN AspNetUsers u ON d.UserId = u.Id
-                WHERE d.IsActive = 1 AND u.IsActive = 1
+                WHERE d.IsActive = TRUE AND u.IsActive = TRUE
                 ORDER BY u.FirstName, u.LastName";
 
             var doctors = new List<DoctorDto>();
 
             await using var connection =
-                new SqlConnection(connectionString);
+                new NpgsqlConnection(connectionString);
 
-            await using var command = new SqlCommand(sql, connection);
+            await using var command = new NpgsqlCommand(sql, connection);
 
             await connection.OpenAsync();
 

@@ -5,7 +5,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 
-// DatabaseService creates the DB and schema in its constructor (see below).
+// DatabaseService connects to the PostgreSQL (Supabase) database; the tables come from supabase_schema.sql.
 builder.Services.AddSingleton<DatabaseService>();
 
 // Loads the SA medicine price list (Data/*.xlsx) into the Medications table in the background.
@@ -28,7 +28,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
 var app = builder.Build();
 
-// Resolve once at startup so the database and tables are created before the first request.
+// Resolve once at startup so a bad connection string fails immediately, not on the first request.
 app.Services.GetRequiredService<DatabaseService>();
 
 if (!app.Environment.IsDevelopment())

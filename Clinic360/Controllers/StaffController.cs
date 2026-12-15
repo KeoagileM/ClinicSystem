@@ -93,7 +93,7 @@ namespace Clinic360.Controllers
             }));
 
             _dbService.LogAuditByEmail(CurrentEmail, "Staff List Exported", "Report", "CSV", $"{users.Count} account(s)");
-            return File(CsvExport.Build(rows), "text/csv", $"Staff_{DateTime.Now:yyyyMMdd}.csv");
+            return File(CsvExport.Build(rows), "text/csv", $"Staff_{Clinic360.Services.DatabaseService.ClinicNow:yyyyMMdd}.csv");
         }
 
         private string CurrentEmail => User.FindFirstValue(ClaimTypes.Email) ?? "";

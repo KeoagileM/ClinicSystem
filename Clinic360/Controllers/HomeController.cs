@@ -19,8 +19,8 @@ namespace Clinic360.Controllers
         public IActionResult Index()
         {
             var email = User.FindFirstValue(ClaimTypes.Email) ?? "";
-            var today = new AuditFilter { From = DateTime.Today, To = DateTime.Today };
-            var failed = new AuditFilter { From = DateTime.Today, To = DateTime.Today, ActionName = "Failed Sign-in" };
+            var today = new AuditFilter { From = Clinic360.Services.DatabaseService.ClinicToday, To = Clinic360.Services.DatabaseService.ClinicToday };
+            var failed = new AuditFilter { From = Clinic360.Services.DatabaseService.ClinicToday, To = Clinic360.Services.DatabaseService.ClinicToday, ActionName = "Failed Sign-in" };
 
             ViewBag.AdminName = _dbService.GetUserDisplayName(email);
             ViewBag.EventsToday = _dbService.SearchAuditLogs(today, 1, 1).Total;

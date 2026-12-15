@@ -22,7 +22,7 @@ namespace Clinic360.Controllers
 
         public IActionResult Index(DateTime? date, string? view, int? patientId)
         {
-            var targetDate = (date ?? DateTime.Today).Date;
+            var targetDate = (date ?? Clinic360.Services.DatabaseService.ClinicToday).Date;
             var startOfWeek = targetDate.AddDays(-((7 + (targetDate.DayOfWeek - DayOfWeek.Monday)) % 7));
 
             ViewBag.Patients = _dbService.GetPatientsForDropdown();
@@ -109,7 +109,7 @@ namespace Clinic360.Controllers
                 return "Appointments must start between 08:00 and 18:00.";
 
             startTime = date.Date.Add(timeOfDay);
-            return startTime < DateTime.Now ? "You cannot book a time in the past." : null;
+            return startTime < Clinic360.Services.DatabaseService.ClinicNow ? "You cannot book a time in the past." : null;
         }
 
         private IActionResult Fail(string message, DateTime? returnDate, string? view)

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -247,7 +247,7 @@ namespace Clinic360.Services
             MedBuilder? current = null;
             int noNappi = 0, duplicates = 0;
             DateTime? latest = null;
-            var sane = DateTime.Today.AddYears(1);
+            var sane = ClinicToday.AddYears(1);
 
             foreach (var row in ws.RowsUsed().Skip(1))
             {

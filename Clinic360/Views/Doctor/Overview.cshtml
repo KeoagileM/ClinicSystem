@@ -62,11 +62,11 @@
 
         <!-- Date & Shift Card -->
         <div class="date-card">
-            <p class="date-header">@DateTime.Now.ToString("dddd").ToUpper()</p>
+            <p class="date-header">@Clinic360.Services.DatabaseService.ClinicNow.ToString("dddd").ToUpper()</p>
             <div class="date-display">
                 <div class="big-date">
-                    <h2>@DateTime.Now.ToString("dd")</h2>
-                    <p>@DateTime.Now.ToString("MMMM yyyy")</p>
+                    <h2>@Clinic360.Services.DatabaseService.ClinicNow.ToString("dd")</h2>
+                    <p>@Clinic360.Services.DatabaseService.ClinicNow.ToString("MMMM yyyy")</p>
                 </div>
                 <div class="shift-details">
                     <div><span>Shift</span> <strong>08:00-16:30</strong></div>

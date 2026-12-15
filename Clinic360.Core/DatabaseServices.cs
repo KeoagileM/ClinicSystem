@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
@@ -51,6 +51,16 @@ namespace Clinic360.Services
         }
 
         private static DateTimeOffset ToClinic(DateTimeOffset value) => TimeZoneInfo.ConvertTime(value, ClinicZone);
+
+        /// <summary>The current wall-clock time at the clinic (South Africa), whatever time zone the server runs in.</summary>
+        public static DateTime ClinicNow => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ClinicZone);
+
+        /// <summary>Today's date at the clinic (midnight).</summary>
+        public static DateTime ClinicToday => ClinicNow.Date;
+
+        /// <summary>Converts a UTC DateTime (e.g. a "Z" time sent by the phone app) to clinic wall-clock time.</summary>
+        public static DateTime ToClinicTime(DateTime utc) =>
+            TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), ClinicZone);
 
         private static DateTimeOffset ReadTs(NpgsqlDataReader r, string column)
             => ToClinic(r.GetFieldValue<DateTimeOffset>(r.GetOrdinal(column)));
@@ -427,7 +437,7 @@ namespace Clinic360.Services
         /// <summary>One round-trip with everything the doctor layout needs (name, today's counts, unread).</summary>
         public DoctorLayoutSummary GetDoctorLayoutSummary(string email)
         {
-            var today = DateTime.Today;
+            var today = ClinicToday;
             var (from, to) = Span(today, today.AddDays(1));
 
             using var c = Open();
@@ -567,7 +577,7 @@ namespace Clinic360.Services
         public List<PatientViewModel> GetCheckedInPatientsByDoctorEmail(string doctorEmail)
         {
             var list = new List<PatientViewModel>();
-            var (from, to) = Span(DateTime.Today, DateTime.Today.AddDays(1));
+            var (from, to) = Span(ClinicToday, ClinicToday.AddDays(1));
 
             using var c = Open();
             using var cmd = new NpgsqlCommand(@"
@@ -1141,7 +1151,7 @@ namespace Clinic360.Services
             cmd.Parameters.AddWithValue("@Id", appointmentId);
             if (needsDayRange)
             {
-                var (from, to) = Span(DateTime.Today, DateTime.Today.AddDays(1));
+                var (from, to) = Span(ClinicToday, ClinicToday.AddDays(1));
                 cmd.Parameters.Add(Ts("@From", from));
                 cmd.Parameters.Add(Ts("@To", to));
             }
@@ -1423,7 +1433,7 @@ namespace Clinic360.Services
         //  REPORTS
         // =====================================================================
         public List<int> GetAppointmentsLast7Days(out List<string> labels)
-            => GetAppointmentsByDateRange(DateTime.Today.AddDays(-6), DateTime.Today, out labels);
+            => GetAppointmentsByDateRange(ClinicToday.AddDays(-6), ClinicToday, out labels);
 
         /// <summary>Counts per day (inclusive range). Keyed by real date, so ranges over 7 days no longer merge.</summary>
         public List<int> GetAppointmentsByDateRange(DateTime startDate, DateTime endDate, out List<string> labels)
@@ -1600,7 +1610,7 @@ namespace Clinic360.Services
                 while (r.Read()) model.RecentActivity.Add(ReadAuditRow(r));
             }
 
-            model.TopDoctors = GetDoctorWorkloads(DateTime.Today.AddDays(-30), DateTime.Today).Take(4).ToList();
+            model.TopDoctors = GetDoctorWorkloads(ClinicToday.AddDays(-30), ClinicToday).Take(4).ToList();
             return model;
         }
 

@@ -25,7 +25,7 @@
         <div>
             <p class="nav-title" style="margin-bottom: 8px;">FRONT DESK</p>
             <h1>@ViewBag.Greeting, @ViewBag.UserName.</h1>
-            <p>@DateTime.Today.ToString("dddd, dd MMMM yyyy") · Patients waiting, today's appointments, and quick actions.</p>
+            <p>@Clinic360.Services.DatabaseService.ClinicToday.ToString("dddd, dd MMMM yyyy") · Patients waiting, today's appointments, and quick actions.</p>
         </div>
         <div style="display: flex; gap: 12px;">
             <a asp-controller="ReceptionPatients" asp-action="Index" asp-route-register="true" class="btn-secondary" style="text-decoration: none;">Register patient</a>

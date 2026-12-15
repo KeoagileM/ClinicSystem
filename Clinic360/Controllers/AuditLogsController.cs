@@ -54,7 +54,7 @@ namespace Clinic360.Controllers
             _dbService.LogAuditByEmail(User.FindFirstValue(ClaimTypes.Email), "Audit Log Exported", "Report", "CSV",
                 $"{items.Count} event(s)");
 
-            return File(CsvExport.Build(rows), "text/csv", $"AuditLog_{DateTime.Now:yyyyMMdd_HHmm}.csv");
+            return File(CsvExport.Build(rows), "text/csv", $"AuditLog_{Clinic360.Services.DatabaseService.ClinicNow:yyyyMMdd_HHmm}.csv");
         }
     }
 }

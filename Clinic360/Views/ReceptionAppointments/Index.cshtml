@@ -281,7 +281,7 @@
                 <div class="form-row">
                     <div class="form-group-custom">
                         <label>Date</label>
-                        <input type="date" id="modal-date" name="date" min="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                        <input type="date" id="modal-date" name="date" min="@Clinic360.Services.DatabaseService.ClinicToday.ToString("yyyy-MM-dd")" required />
                     </div>
                     <div class="form-group-custom">
                         <label>Time</label>
@@ -316,7 +316,7 @@
                 <div class="form-row">
                     <div class="form-group-custom">
                         <label>New date</label>
-                        <input type="date" id="reschedule-date" name="date" min="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                        <input type="date" id="reschedule-date" name="date" min="@Clinic360.Services.DatabaseService.ClinicToday.ToString("yyyy-MM-dd")" required />
                     </div>
                     <div class="form-group-custom">
                         <label>New time</label>

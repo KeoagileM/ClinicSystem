@@ -19,7 +19,7 @@ namespace Clinic360.Controllers
         /// <param name="view">"list" (default) or "calendar".</param>
         public IActionResult Index(DateTime? date, string? view)
         {
-            var targetDate = (date ?? DateTime.Today).Date;
+            var targetDate = (date ?? Clinic360.Services.DatabaseService.ClinicToday).Date;
             var email = User.FindFirstValue(ClaimTypes.Email) ?? "";
 
             var appointments = _dbService.GetAppointmentsByDoctorEmail(email, targetDate);

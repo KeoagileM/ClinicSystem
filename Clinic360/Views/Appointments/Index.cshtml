@@ -17,7 +17,7 @@
     <div class="page-controls">
         <div class="date-nav">
             <button class="btn-secondary">&lsaquo;</button>
-            <button class="btn-secondary date-btn">@DateTime.Now.ToString("dddd, dd MMMM yyyy")</button>
+            <button class="btn-secondary date-btn">@Clinic360.Services.DatabaseService.ClinicNow.ToString("dddd, dd MMMM yyyy")</button>
             <button class="btn-secondary">&rsaquo;</button>
         </div>
         <div style="display: flex; gap: 12px;">
@@ -112,7 +112,7 @@
         <div class="calendar-layout">
             <div class="calendar-sidebar">
                 <div class="mini-calendar-header">
-                    <span>@DateTime.Now.ToString("MMMM yyyy")</span>
+                    <span>@Clinic360.Services.DatabaseService.ClinicNow.ToString("MMMM yyyy")</span>
                     <span style="color: var(--text-muted); font-size: 12px;">&lsaquo; &rsaquo;</span>
                 </div>
                 <div class="mini-calendar-grid">
@@ -222,7 +222,7 @@
                 <div class="form-row">
                     <div class="form-group-custom">
                         <label>Date</label>
-                        <input type="date" name="date" required value="@DateTime.Now.ToString("yyyy-MM-dd")">
+                        <input type="date" name="date" required value="@Clinic360.Services.DatabaseService.ClinicNow.ToString("yyyy-MM-dd")">
                     </div>
                     <div class="form-group-custom">
                         <label>Time</label>

@@ -87,12 +87,12 @@ namespace Clinic360.API.Controllers
                     return BadRequest(new { message = "Please enter your first name and surname." });
                 }
 
-                if (dob > DateTime.Today)
+                if (dob > Clinic360.Services.DatabaseService.ClinicToday)
                 {
                     return BadRequest(new { message = "Date of birth cannot be in the future." });
                 }
 
-                if (dob < DateTime.Today.AddYears(-120))
+                if (dob < Clinic360.Services.DatabaseService.ClinicToday.AddYears(-120))
                 {
                     return BadRequest(new { message = "Please enter a valid date of birth." });
                 }

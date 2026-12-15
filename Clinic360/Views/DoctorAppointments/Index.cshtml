@@ -6,7 +6,7 @@
     const int startHour = 8;
     const int endHour = 18;
 
-    var selectedDate = ViewBag.SelectedDate != null ? (DateTime)ViewBag.SelectedDate : DateTime.Today;
+    var selectedDate = ViewBag.SelectedDate != null ? (DateTime)ViewBag.SelectedDate : Clinic360.Services.DatabaseService.ClinicToday;
     var isCalendar = (ViewBag.View as string) == "calendar";
     var weekly = (ViewBag.WeeklyAppointments as List<Clinic360.ViewModels.AppointmentViewModel>)
                  ?? new List<Clinic360.ViewModels.AppointmentViewModel>();
@@ -43,7 +43,7 @@
         <div class="date-nav" id="date-nav-container">
             <a asp-action="Index" asp-route-date="@Fmt(selectedDate.AddDays(-step))" asp-route-view="@currentView"
                class="btn-secondary" style="text-decoration:none; padding: 10px 16px;" aria-label="Previous">&lsaquo;</a>
-            <a asp-action="Index" asp-route-date="@Fmt(DateTime.Today)" asp-route-view="@currentView"
+            <a asp-action="Index" asp-route-date="@Fmt(Clinic360.Services.DatabaseService.ClinicToday)" asp-route-view="@currentView"
                class="btn-secondary date-btn" style="text-decoration:none;" title="Jump to today">@navLabel</a>
             <a asp-action="Index" asp-route-date="@Fmt(selectedDate.AddDays(step))" asp-route-view="@currentView"
                class="btn-secondary" style="text-decoration:none; padding: 10px 16px;" aria-label="Next">&rsaquo;</a>

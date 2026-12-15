@@ -33,7 +33,7 @@
     <div class="filter-bar">
         @foreach (var days in new[] { 7, 30, 90 })
         {
-            <a asp-action="Index" asp-route-startDate="@DateTime.Today.AddDays(1 - days).ToString("yyyy-MM-dd")" asp-route-endDate="@DateTime.Today.ToString("yyyy-MM-dd")" class="btn-secondary">Last @days days</a>
+            <a asp-action="Index" asp-route-startDate="@Clinic360.Services.DatabaseService.ClinicToday.AddDays(1 - days).ToString("yyyy-MM-dd")" asp-route-endDate="@Clinic360.Services.DatabaseService.ClinicToday.ToString("yyyy-MM-dd")" class="btn-secondary">Last @days days</a>
         }
         <span class="badge success">Completion rate: @rate%</span>
     </div>

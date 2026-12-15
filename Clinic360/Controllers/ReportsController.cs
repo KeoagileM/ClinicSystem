@@ -49,8 +49,8 @@ namespace Clinic360.Controllers
         private ReportsViewModel BuildReport(DateTime? startDate, DateTime? endDate)
         {
             // Defaults to the last 7 days; keeps odd or huge ranges within sensible limits
-            var end = (endDate ?? DateTime.Today).Date;
-            if (end.Year < 2000 || end.Year > 2100) end = DateTime.Today;
+            var end = (endDate ?? Clinic360.Services.DatabaseService.ClinicToday).Date;
+            if (end.Year < 2000 || end.Year > 2100) end = Clinic360.Services.DatabaseService.ClinicToday;
 
             var start = (startDate ?? end.AddDays(-6)).Date;
             if (start > end) start = end;

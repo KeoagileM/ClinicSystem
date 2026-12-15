@@ -144,7 +144,7 @@
                 </div>
                 <div class="form-group-custom">
                     <label>Date of Birth</label>
-                    <input type="date" name="dob" min="@DateTime.Today.AddYears(-120).ToString("yyyy-MM-dd")" max="@DateTime.Today.ToString("yyyy-MM-dd")" required />
+                    <input type="date" name="dob" min="@Clinic360.Services.DatabaseService.ClinicToday.AddYears(-120).ToString("yyyy-MM-dd")" max="@Clinic360.Services.DatabaseService.ClinicToday.ToString("yyyy-MM-dd")" required />
                 </div>
                 <div class="form-group-custom">
                     <label>Allergies</label>

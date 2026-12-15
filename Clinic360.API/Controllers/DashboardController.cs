@@ -79,7 +79,7 @@ namespace Clinic360.API.Controllers
         private static DashboardAppointmentDto ToAppointment(PatientAppointmentRow a)
         {
             var start = a.StartTime; // already in clinic time
-            var daysUntil = Math.Max(0, (start.Date - DateTime.Today).Days);
+            var daysUntil = Math.Max(0, (start.Date - Clinic360.Services.DatabaseService.ClinicToday).Days);
             var open = a.Status is "Requested" or "Confirmed";
             var canChange = open && a.StartTime >= DateTimeOffset.Now + MinNotice;
 

@@ -54,7 +54,7 @@ namespace Clinic360.Controllers
                 error = "Please enter a valid email address.";
             else if (phone.Length > 0 && !Regex.IsMatch(phone, @"^[0-9+() \-]{7,20}$"))
                 error = "Please enter a valid phone number.";
-            else if (dob > DateTime.Today || dob < DateTime.Today.AddYears(-120))
+            else if (dob > Clinic360.Services.DatabaseService.ClinicToday || dob < Clinic360.Services.DatabaseService.ClinicToday.AddYears(-120))
                 error = "Please enter a valid date of birth.";
             else if (allergies.Length > 500)
                 error = "Allergies may be up to 500 characters.";
@@ -120,7 +120,7 @@ namespace Clinic360.Controllers
             });
 
             var pdfBytes = document.GeneratePdf();
-            return File(pdfBytes, "application/pdf", $"Patients_Export_{DateTime.Now:yyyyMMdd}.pdf");
+            return File(pdfBytes, "application/pdf", $"Patients_Export_{Clinic360.Services.DatabaseService.ClinicNow:yyyyMMdd}.pdf");
         }
 
         private void ComposeHeader(IContainer container)
@@ -130,7 +130,7 @@ namespace Clinic360.Controllers
                 row.RelativeItem().Column(column =>
                 {
                     column.Item().Text("Clinic360 Patient Directory").FontSize(20).SemiBold().FontColor(Colors.Blue.Darken2);
-                    column.Item().Text($"Generated on {DateTime.Now:dd MMMM yyyy} at {DateTime.Now:HH:mm}").FontSize(10).FontColor(Colors.Grey.Medium);
+                    column.Item().Text($"Generated on {Clinic360.Services.DatabaseService.ClinicNow:dd MMMM yyyy} at {Clinic360.Services.DatabaseService.ClinicNow:HH:mm}").FontSize(10).FontColor(Colors.Grey.Medium);
                 });
             });
         }

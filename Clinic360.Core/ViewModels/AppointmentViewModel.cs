@@ -19,7 +19,7 @@ namespace Clinic360.ViewModels
         public string AvatarColorClass { get; set; } = string.Empty;
         public string ColorHex { get; set; } = string.Empty;
 
-        public bool IsToday => StartTime.Date == DateTime.Today;
+        public bool IsToday => StartTime.Date == Clinic360.Services.DatabaseService.ClinicToday;
         public bool CanCheckIn => IsToday && (Status == "Confirmed" || Status == "Requested");
         public bool CanReschedule => Status is "Requested" or "Confirmed" or "CheckedIn" or "NoShow";
         public bool CanCancel => Status is "Requested" or "Confirmed" or "CheckedIn";

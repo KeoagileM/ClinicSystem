@@ -22,7 +22,7 @@
     {
         <div class="alert alert-warning">
             @ViewBag.FailedToday failed sign-in attempt(s) today.
-            <a asp-controller="AuditLogs" asp-action="Index" asp-route-actionName="Failed Sign-in" asp-route-from="@DateTime.Today.ToString("yyyy-MM-dd")">Review</a>
+            <a asp-controller="AuditLogs" asp-action="Index" asp-route-actionName="Failed Sign-in" asp-route-from="@Clinic360.Services.DatabaseService.ClinicToday.ToString("yyyy-MM-dd")">Review</a>
         </div>
     }
 

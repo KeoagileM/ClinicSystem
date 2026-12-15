@@ -82,9 +82,9 @@ namespace Clinic360.API.Controllers
             if (date == default) return BadRequest(new { message = "Please choose a date." });
 
             var day = date.Date;
-            if (day < DateTime.Today)
+            if (day < Clinic360.Services.DatabaseService.ClinicToday)
                 return BadRequest(new { message = "Please choose today or a future date." });
-            if (day > DateTime.Today.AddDays(MaxDaysAhead))
+            if (day > Clinic360.Services.DatabaseService.ClinicToday.AddDays(MaxDaysAhead))
                 return BadRequest(new { message = $"Appointments can only be booked up to {MaxDaysAhead} days ahead." });
 
             if (!_db.DoctorIsBookable(doctorId))
@@ -95,7 +95,7 @@ namespace Clinic360.API.Controllers
 
             // Taken by the doctor's other patients OR by this patient's own appointments
             var busy = _db.GetBusyIntervals(doctorId, patientId.Value, day);
-            var now = DateTime.Now;
+            var now = Clinic360.Services.DatabaseService.ClinicNow;
             var slots = new List<AppointmentSlotDto>();
 
             for (var t = OpeningTime; t <= LastSlot; t += SlotLength)
@@ -233,7 +233,7 @@ namespace Clinic360.API.Controllers
         /// <summary>Clinic local time, seconds dropped. A "Z" (UTC) value is converted to local time.</summary>
         private static DateTime Normalise(DateTime value)
         {
-            if (value.Kind == DateTimeKind.Utc) value = value.ToLocalTime();
+            if (value.Kind == DateTimeKind.Utc) value = DatabaseService.ToClinicTime(value);
             return new DateTime(value.Year, value.Month, value.Day, value.Hour, value.Minute, 0, DateTimeKind.Unspecified);
         }
 
@@ -243,9 +243,9 @@ namespace Clinic360.API.Controllers
                 return "Appointments start on the hour or half hour.";
             if (start.TimeOfDay < OpeningTime || start.TimeOfDay > LastSlot)
                 return "Appointments must start between 08:00 and 18:00.";
-            if (start <= DateTime.Now)
+            if (start <= Clinic360.Services.DatabaseService.ClinicNow)
                 return "Please select a future appointment time.";
-            if (start > DateTime.Today.AddDays(MaxDaysAhead + 1))
+            if (start > Clinic360.Services.DatabaseService.ClinicToday.AddDays(MaxDaysAhead + 1))
                 return $"Appointments can only be booked up to {MaxDaysAhead} days ahead.";
             return null;
         }

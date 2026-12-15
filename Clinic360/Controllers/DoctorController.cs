@@ -21,7 +21,7 @@ namespace Clinic360.Controllers
             var email = User.FindFirstValue(ClaimTypes.Email) ?? "";
             var summary = _dbService.GetDoctorLayoutSummary(email);
 
-            var today = _dbService.GetAppointmentsByDoctorEmail(email, DateTime.Today)
+            var today = _dbService.GetAppointmentsByDoctorEmail(email, Clinic360.Services.DatabaseService.ClinicToday)
                         ?? new List<AppointmentViewModel>();
 
             // Cancelled / no-show appointments don't count towards the day's workload.
@@ -34,7 +34,7 @@ namespace Clinic360.Controllers
                 .OrderBy(a => a.StartTime)
                 .FirstOrDefault();
 
-            var hour = DateTime.Now.Hour;
+            var hour = Clinic360.Services.DatabaseService.ClinicNow.Hour;
             ViewBag.Greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
             ViewBag.DoctorName = summary.DisplayName;
             ViewBag.Total = total;

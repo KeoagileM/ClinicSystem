@@ -18,13 +18,13 @@ namespace Clinic360.Controllers
         public IActionResult Overview()
         {
             var email = User.FindFirstValue(ClaimTypes.Email) ?? "";
-            var hour = DateTime.Now.Hour;
+            var hour = Clinic360.Services.DatabaseService.ClinicNow.Hour;
 
             ViewBag.UserName = _dbService.GetUserDisplayName(email);
             ViewBag.Greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-            ViewBag.NewPatients = _dbService.CountPatientsRegisteredOn(DateTime.Today);
+            ViewBag.NewPatients = _dbService.CountPatientsRegisteredOn(Clinic360.Services.DatabaseService.ClinicToday);
 
-            return View(_dbService.GetAppointmentsByDate(DateTime.Today));
+            return View(_dbService.GetAppointmentsByDate(Clinic360.Services.DatabaseService.ClinicToday));
         }
     }
 }

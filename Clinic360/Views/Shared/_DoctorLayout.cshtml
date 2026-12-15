@@ -59,7 +59,7 @@
         <div class="sidebar-bottom">
             <div class="sidebar-today">
                 <h5>Today</h5>
-                <div class="today-row"><span>Date</span><strong>@DateTime.Now.ToString("dd MMM")</strong></div>
+                <div class="today-row"><span>Date</span><strong>@Clinic360.Services.DatabaseService.ClinicNow.ToString("dd MMM")</strong></div>
                 <div class="today-row"><span>Appointments</span><strong>@summary.Total</strong></div>
                 <div class="today-row"><span>Completed</span><strong>@summary.Completed</strong></div>
                 <div class="today-row"><span>Remaining</span><strong>@summary.Remaining</strong></div>
@@ -90,8 +90,8 @@
                 </a>
 
                 <div class="date-display" style="border-left: none; padding-left: 0;">
-                    @DateTime.Now.ToString("dddd")
-                    <strong>@DateTime.Now.ToString("dd MMMM yyyy")</strong>
+                    @Clinic360.Services.DatabaseService.ClinicNow.ToString("dddd")
+                    <strong>@Clinic360.Services.DatabaseService.ClinicNow.ToString("dd MMMM yyyy")</strong>
                 </div>
             </div>
         </header>
